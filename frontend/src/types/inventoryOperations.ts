@@ -219,13 +219,24 @@ export interface ReturnReceiptDoc {
 
 /* ---------------- Activity ---------------- */
 
+export type ActivityEventTone = 'approved' | 'shortage' | 'progress' | 'draft'
+
+export type ActivityActorTone = 'blue' | 'amber' | 'green' | 'orange'
+
 export interface ActivityEntry {
   id: string
-  time: string
-  actor: string
-  action: string
+  event: string
+  tone: ActivityEventTone
   document: string
   documentType: string
   warehouse: string
+  warehouseCode: string
+  summary: string
   amount: string
+  actor: string
+  actorRole: string
+  actorInitials: string
+  actorTone: ActivityActorTone
+  date: string
+  time: string
 }
