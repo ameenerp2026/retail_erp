@@ -58,7 +58,7 @@ export const formatDate = (
 ): string => {
   const date = toDate(value);
   if (!date) return fallback(value, placeholder);
-  return date.toLocaleDateString(LOCALE, DATE_OPTS);
+  return date.toLocaleDateString(LOCALE, DATE_OPTS).replace(/\bSept\b/g, "Sep");
 };
 
 /** "01 April 2026" — long month variant (used by GSTIN "Last Verified"). */

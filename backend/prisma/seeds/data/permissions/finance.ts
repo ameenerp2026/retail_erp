@@ -141,4 +141,12 @@ export const financePermissions: PermissionSeed[] = [
     "screen": "Currencies",
     "description": "Delete currencies"
   },
+
+  {
+    code: "ACCOUNTING_YEAR_CLOSE",
+    name: "Close Accounting Year",
+    module: "Finance",
+    screen: "Accounting Year",
+    description: "Close an open accounting year",
+  },
 ];

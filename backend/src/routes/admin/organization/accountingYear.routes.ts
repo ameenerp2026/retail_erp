@@ -3,9 +3,9 @@ import {
   createAccountingYearController,
   getAccountingYearController,
   getAccountingYearByIdController,
-  
+
 } from "../../../controllers/admin/organization/AccountingYear.controller.js";
-import {authMiddleware }from '../../../middleware/auth.middleware.js'
+import { authMiddleware } from '../../../middleware/auth.middleware.js'
 import { authorize } from "../../../middleware/authorize.js";
 const router = express.Router();
 router.use(authMiddleware);
@@ -27,6 +27,5 @@ router.get(
   authorize("ACCOUNT_GROUP_VIEW"),
   getAccountingYearByIdController
 );
-
 
 export default router;
