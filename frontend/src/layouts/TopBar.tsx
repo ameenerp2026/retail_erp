@@ -3,6 +3,7 @@ import type { Ref } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { MODULE_ROUTES } from "@/config/navigationConfig";
 import { PRODUCT_SETUP_TABS } from "@/config/productSetupTabs";
+import { INVENTORY_OPERATIONS_TABS } from "@/config/inventoryOperationsTabs";
 
 type TopbarProps = {
   menuButtonRef?: Ref<HTMLButtonElement>;
@@ -13,6 +14,13 @@ function Topbar({ menuButtonRef, onMenuClick }: TopbarProps) {
   const location = useLocation();
   const isInventory = location.pathname.startsWith("/inventory");
   const isProductSetup = location.pathname.startsWith("/inventory/product-setup");
+  const isInventoryOperations = location.pathname.startsWith(
+    "/inventory/inventory-operations",
+  );
+
+  const currentOperationsTab = INVENTORY_OPERATIONS_TABS.find((tab) =>
+    location.pathname.startsWith(`/inventory/inventory-operations/${tab.key}`),
+  );
 
   const activeModule = MODULE_ROUTES.find((module) =>
     location.pathname.startsWith(module.basePath)
@@ -69,6 +77,19 @@ function Topbar({ menuButtonRef, onMenuClick }: TopbarProps) {
                     <ChevronRight size={13} className="text-slate-400 shrink-0" />
                     <span className="text-slate-800 font-semibold truncate">
                       {currentSubTabLabel}
+                    </span>
+                  </>
+                ) : isInventoryOperations ? (
+                  <>
+                    <Link
+                      to="/inventory/inventory-operations"
+                      className="text-[#155DFC] hover:underline"
+                    >
+                      Inventory Operations
+                    </Link>
+                    <ChevronRight size={13} className="text-slate-400 shrink-0" />
+                    <span className="text-slate-800 font-semibold truncate">
+                      {currentOperationsTab?.label ?? "Opening Stock"}
                     </span>
                   </>
                 ) : (
