@@ -29,6 +29,7 @@ export type AuditEvent = {
   date: string
 }
 
+
 export type Period = {
   id: number
   month: string
@@ -45,3 +46,4 @@ export type Period = {
   updatedOn?: string
   auditLog?: AuditEvent[]
 }
+

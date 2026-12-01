@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 
-import {createAccountingYear,getAccountingYear,getAccountingYearById} from '../../../services/admin/organization/AccountingYear.service.js'
+import {createAccountingYear, getAccountingYear, getAccountingYearById } from '../../../services/admin/organization/AccountingYear.service.js'
 import { AuthRequest } from "../../../middleware/auth.middleware.js";
 
 
@@ -34,14 +34,15 @@ export const createAccountingYearController = async (
     });
   }
 };
+
 export const getAccountingYearController = async (
   req: Request,
   res: Response
 ) => {
-   try {
-     const years = await getAccountingYear();
+  try {
+    const years = await getAccountingYear();
 
-  if (!years) {
+    if (!years) {
       return res.status(404).json({
         message: "Accounting year not found",
       });
@@ -52,13 +53,13 @@ export const getAccountingYearController = async (
       data: years,
     });
   }
-   catch (error: any) {
+  catch (error: any) {
     return res.status(500).json({
       message: "Failed to fetch Accounting year ",
       error: error.message,
     });
   }
-   
+
 }
 
 export const getAccountingYearByIdController = async (
@@ -66,7 +67,7 @@ export const getAccountingYearByIdController = async (
   res: Response
 ) => {
   try {
-    
+
     const id = Number(req.params.id);
 
     const result = await getAccountingYearById(id);

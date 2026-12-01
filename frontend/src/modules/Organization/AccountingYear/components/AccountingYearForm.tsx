@@ -82,6 +82,7 @@ export default function AccountingYearForm({ onClose, onSubmit }: Props) {
             <input
               type="date"
               value={formData.fromDate}
+              max={formData.toDate || undefined}
               onChange={(e) => handleChange('fromDate', e.target.value)}
               className={`w-full border rounded-xl px-3 py-2 text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#043793]/15 transition-all ${
                 errors.fromDate
@@ -103,6 +104,7 @@ export default function AccountingYearForm({ onClose, onSubmit }: Props) {
             <input
               type="date"
               value={formData.toDate}
+              min={formData.fromDate || undefined}
               onChange={(e) => handleChange('toDate', e.target.value)}
               className={`w-full border rounded-xl px-3 py-2 text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#043793]/15 transition-all ${
                 errors.toDate

@@ -46,11 +46,28 @@ type ApiAccountingYear = {
   financeMonths: ApiFinanceMonth[];
 };
 
-  // Pure mapper: "OPEN" | "CLOSED" -> display status
+// Pure mapper: "OPEN" | "CLOSED" -> display status
 const mapYearStatus = (status: string): YearStatus => {
   if (status === "OPEN") return "Active";
   if (status === "CLOSED") return "Closed";
   return "Pending";
+};
+
+const mapPeriodStatus = (status: string): PeriodStatus => {
+  switch (status?.trim().toLowerCase()) {
+    case "open":
+      return "Open";
+
+    case "closed":
+      return "Closed";
+
+    case "provisional":
+      return "Pending";
+
+    default:
+      console.error("Unknown finance period status:", status);
+      return "Pending";
+  }
 };
 
 export default function AccountingYearPage() {
@@ -72,36 +89,32 @@ export default function AccountingYearPage() {
 
   const selectedYear = years.find((y) => y.id === selectedYearId);
 
-  const loadAccountingYears = useCallback(async (): Promise<AccountingYear[]> => {
+  const loadAccountingYears = useCallback(async (): Promise<
+    AccountingYear[]
+  > => {
     try {
       const yearData = await apiClient.get(
         "/api/accountingYear/accounting-Year",
       );
 
-      return (
-        (
-          yearData.data.data as ApiAccountingYear[]
-        ).map((year) => ({
-          id: year.id,
-          label: year.yearName,
+      return (yearData.data.data as ApiAccountingYear[]).map((year) => ({
+        id: year.id,
+        label: year.yearName,
 
-          dateRange: formatDateRange(year.fromDate, year.toDate),
+        dateRange: formatDateRange(year.fromDate, year.toDate),
 
-          status: mapYearStatus(year.status),
+        status: mapYearStatus(year.status),
+        closedPeriods: (year.financeMonths ?? []).filter(
+          (m) => mapPeriodStatus(m.financeStatus) === "Closed",
+        ).length,
 
-          closedPeriods: year.financeMonths.filter(
-            (m) => m.financeStatus === "Closed",
-          ).length,
+        totalPeriods: (year.financeMonths ?? []).length,
+        // The API payload carries richer month fields than the display type,
+        // so the raw shapes flow through (same behavior as before).
+        financeMonths: (year.financeMonths ?? []) as unknown as FinanceMonth[],
 
-          totalPeriods: year.financeMonths.length,
-
-          // The API payload carries richer month fields than the display type,
-          // so the raw shapes flow through (same behavior as before).
-          financeMonths: year.financeMonths as unknown as FinanceMonth[],
-
-          createdBy: year.createdBy ?? undefined,
-        })) as AccountingYear[]
-      );
+        createdBy: year.createdBy ?? undefined,
+      })) as AccountingYear[];
     } catch (error) {
       console.error(error);
 
@@ -110,13 +123,48 @@ export default function AccountingYearPage() {
     }
   }, []);
 
-  const applyAccountingYears = useCallback((incomingYears: AccountingYear[]) => {
-    setYears(incomingYears);
+  const applyAccountingYears = useCallback(
+    (incomingYears: AccountingYear[]) => {
+      const today = new Date();
 
-    if (incomingYears.length > 0) {
-      setSelectedYearId(incomingYears[0].id);
-    }
-  }, []);
+      // Indian financial year starts in April.
+      const currentFYStartYear =
+        today.getMonth() >= 3 ? today.getFullYear() : today.getFullYear() - 1;
+
+      const getFYStartYear = (label: string) =>
+        Number(label.match(/\d{4}/)?.[0] ?? 0);
+
+      const sortedYears = [...incomingYears].sort((a, b) => {
+        const yearA = getFYStartYear(a.label);
+        const yearB = getFYStartYear(b.label);
+
+        const rankA =
+          yearA === currentFYStartYear ? 0 : yearA < currentFYStartYear ? 1 : 2;
+
+        const rankB =
+          yearB === currentFYStartYear ? 0 : yearB < currentFYStartYear ? 1 : 2;
+
+        if (rankA !== rankB) {
+          return rankA - rankB;
+        }
+
+        // Previous years: newest first.
+        if (rankA === 1) {
+          return yearB - yearA;
+        }
+
+        // Upcoming years: oldest first.
+        return yearA - yearB;
+      });
+
+      setYears(sortedYears);
+
+      if (sortedYears.length > 0) {
+        setSelectedYearId(sortedYears[0].id);
+      }
+    },
+    [],
+  );
 
   const fetchAccountingYear = useCallback(async () => {
     try {
@@ -163,19 +211,30 @@ export default function AccountingYearPage() {
   const getPeriodsForYear = (year?: AccountingYear): Period[] => {
     if (!year) return [];
 
+    console.table(
+      ["Open", "Closed", "Provisional"].map((status) => ({
+        apiStatus: status,
+        mappedStatus: mapPeriodStatus(status),
+      })),
+    );
+
     return (year.financeMonths ?? []).map((month, idx: number) => {
       // The stored months keep the full API shape (audit trail etc.)
-      const m = month as unknown as ApiFinanceMonth
+      const m = month as unknown as ApiFinanceMonth;
       const start = new Date(m.startDate);
       const end = new Date(m.endDate);
-      const now = new Date();
+      const today = new Date();
+
+      start.setHours(0, 0, 0, 0);
+      end.setHours(23, 59, 59, 999);
+      today.setHours(0, 0, 0, 0);
 
       return {
         id: m.id,
-        month: m.period.split(" ")[0],
+        month: m.period.split(" ")[0].replace(/^Sept$/, "Sep"),
         year: m.period.split(" ")[1],
 
-        status: m.financeStatus as PeriodStatus,
+        status: mapPeriodStatus(m.financeStatus),
 
         sequenceNumber: `#${String(idx + 1).padStart(2, "0")}`,
 
@@ -185,7 +244,7 @@ export default function AccountingYearPage() {
 
         endDate: formatDate(end),
 
-        isCurrentPeriod: now >= start && now <= end,
+        isCurrentPeriod: today >= start && today <= end,
 
         createdBy: m.createdBy ?? "Admin",
 

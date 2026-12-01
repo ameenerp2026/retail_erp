@@ -1,48 +1,72 @@
-import { createPortal } from 'react-dom'
-import { Period } from '@/types/accounting'
-import { X, CheckCircle2, Clock, AlertCircle, Calendar, Hash, User, ShieldCheck } from 'lucide-react'
+import { createPortal } from "react-dom";
+import { Period } from "@/types/accounting";
+import {
+  X,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  Calendar,
+  Hash,
+  User,
+  ShieldCheck,
+} from "lucide-react";
 
 type Props = {
-  period: Period | null
-  onClose: () => void
-}
+  period: Period | null;
+  onClose: () => void;
+};
 
 export default function PeriodDetailModal({ period, onClose }: Props) {
+  if (!period) return null;
 
-  if (!period) return null
-
-  const normalizedStatus = String(period.status || '').toLowerCase()
+  const normalizedStatus = String(period.status || "").toLowerCase();
 
   const getStatusBanner = () => {
     switch (normalizedStatus) {
-      case 'closed':
+      case "closed":
         return {
-          bg: 'bg-emerald-50 border-emerald-200',
-          text: 'text-emerald-800',
-          icon: <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />,
-        }
-      case 'open':
+          bg: "bg-emerald-50 border-emerald-200",
+          text: "text-emerald-800",
+          icon: (
+            <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />
+          ),
+        };
+      case "open":
         return {
-          bg: 'bg-blue-50 border-blue-200',
-          text: 'text-[#043793]',
-          icon: <span className="h-3 w-3 rounded-full bg-[#043793] shrink-0 animate-pulse" />,
-        }
-      case 'provisional':
+          bg: "bg-blue-50 border-blue-200",
+          text: "text-[#043793]",
+          icon: (
+            <span className="h-3 w-3 rounded-full bg-[#043793] shrink-0 animate-pulse" />
+          ),
+        };
+      case "pending":
+      case "provisional":
         return {
-          bg: 'bg-amber-50 border-amber-200',
-          text: 'text-amber-900',
+          bg: "bg-amber-50 border-amber-200",
+          text: "text-amber-900",
           icon: <Clock size={18} className="text-amber-600 shrink-0" />,
-        }
+        };
       default:
         return {
-          bg: 'bg-slate-100 border-slate-200',
-          text: 'text-slate-700',
+          bg: "bg-slate-100 border-slate-200",
+          text: "text-slate-700",
           icon: <AlertCircle size={18} className="text-slate-500 shrink-0" />,
-        }
+        };
     }
-  }
+  };
 
-  const banner = getStatusBanner()
+  const banner = getStatusBanner();
+
+  const auditOrder: Record<string, number> = {
+    "Periods Generated": 1,
+    "Period Generated": 1,
+    "Period Opened": 2,
+    "Period Closed": 3,
+  };
+
+  const sortedAuditLog = [...(period.auditLog ?? [])].sort(
+    (a, b) => (auditOrder[a.action] ?? 99) - (auditOrder[b.action] ?? 99),
+  );
 
   return createPortal(
     <>
@@ -57,10 +81,10 @@ export default function PeriodDetailModal({ period, onClose }: Props) {
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-6 py-5 bg-slate-50/50">
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-[#043793]">
-              Period Details
+            <h2 className="text-base sm:text-[15px] font-bold text-[#043793]">
+              Accounting Period Details
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-[11px] text-slate-400">
               {period.accountingYear} • {period.month} {period.year}
             </p>
           </div>
@@ -77,13 +101,15 @@ export default function PeriodDetailModal({ period, onClose }: Props) {
         {/* Scrollable Content */}
         <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
           {/* Status banner */}
-          <div className={`flex items-center gap-3 rounded-xl border p-4 ${banner.bg}`}>
+          <div
+            className={`flex items-center gap-3 rounded-xl p-4 ${banner.bg}`}
+          >
             {banner.icon}
             <div className="min-w-0 flex-1">
-              <p className={`text-sm font-bold ${banner.text}`}>
+              <p className={`text-[13px] font-bold ${banner.text}`}>
                 {period.month} {period.year} — {period.status}
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-[11px] text-slate-500">
                 Sequence {period.sequenceNumber}
               </p>
             </div>
@@ -96,20 +122,35 @@ export default function PeriodDetailModal({ period, onClose }: Props) {
 
           {/* Details Grid */}
           <div className="space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-              General Information
-            </h3>
             <div className="grid grid-cols-2 gap-3">
-              <DetailCard label="Period Name" value={`${period.month} ${period.year}`} icon={<Calendar size={14} />} />
-              <DetailCard label="Accounting Year" value={period.accountingYear} icon={<Calendar size={14} />} />
-              <DetailCard label="Sequence" value={period.sequenceNumber} icon={<Hash size={14} />} />
-              <DetailCard label="Status" value={period.status} icon={<ShieldCheck size={14} />} />
+              <DetailCard
+                label="Period Name"
+                value={`${period.month} ${period.year}`}
+              />
+              <DetailCard
+                label="Accounting Year"
+                value={period.accountingYear}
+              />
+              <DetailCard
+                label="Sequence Number"
+                value={period.sequenceNumber}
+              />
               <DetailCard label="Start Date" value={period.startDate} />
               <DetailCard label="End Date" value={period.endDate} />
-              <DetailCard label="Current Period" value={period.isCurrentPeriod ? 'Yes' : 'No'} />
-              <DetailCard label="Created By" value={period.createdBy ?? 'Admin'} icon={<User size={14} />} />
-              <DetailCard label="Created On" value={period.createdOn ?? '—'} />
-              <DetailCard label="Last Updated" value={period.updatedOn ?? '—'} />
+              <DetailCard
+                label="Is Current Period"
+                value={period.isCurrentPeriod ? "Yes" : "No"}
+              />
+              <DetailCard
+                label="Created By"
+                value={period.createdBy ?? "Admin"}
+              />
+              <DetailCard label="Created On" value={period.createdOn ?? "—"} />
+              <DetailCard label="Updated By" value={period.updatedBy ?? "-"} />
+              <DetailCard
+                label="Last Updated"
+                value={period.updatedOn ?? "-"}
+              />
             </div>
           </div>
 
@@ -120,13 +161,22 @@ export default function PeriodDetailModal({ period, onClose }: Props) {
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
                   Recent Audit Activity
                 </span>
+
+                <button
+                  type="button"
+                  className="text-xs font-semibold text-[#043793] hover:underline"
+                >
+                  View All
+                </button>
               </div>
               <ul className="space-y-2.5">
-                {period.auditLog.map((event, i) => (
+                {sortedAuditLog.map((event, i) => (
                   <li key={i} className="flex gap-2 text-xs">
                     <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#043793]" />
                     <div className="min-w-0">
-                      <div className="font-medium text-slate-700">{event.action}</div>
+                      <div className="font-medium text-slate-700">
+                        {event.action}
+                      </div>
                       <div className="text-[11px] text-slate-400">
                         {event.by} • {event.date}
                       </div>
@@ -137,21 +187,10 @@ export default function PeriodDetailModal({ period, onClose }: Props) {
             </div>
           )}
         </div>
-
-        {/* Footer */}
-        <div className="border-t border-slate-200 bg-slate-50 px-6 py-4 flex justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="cursor-pointer rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-slate-700 transition hover:bg-slate-100 shadow-xs"
-          >
-            Close
-          </button>
-        </div>
       </div>
     </>,
-    document.body
-  )
+    document.body,
+  );
 }
 
 function DetailCard({
@@ -159,19 +198,18 @@ function DetailCard({
   value,
   icon,
 }: {
-  label: string
-  value?: string | null
-  icon?: React.ReactNode
+  label: string;
+  value?: string | null;
+  icon?: React.ReactNode;
 }) {
   return (
-    <div className="min-w-0 rounded-xl border border-slate-100 bg-slate-50/70 p-3">
-      <div className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
-        {icon}
-        <span>{label}</span>
+    <div className="min-w-0 p-1">
+      <div className="flex items-center gap-1.5 text-[14px] font-medium text-slate-400">
+        {label}
       </div>
-      <div className="truncate text-xs sm:text-sm font-semibold text-slate-800">
-        {value || '—'}
+      <div className="truncate text-[10px] sm:text-[13px] font-semibold text-slate-800">
+        {value || "—"}
       </div>
     </div>
-  )
+  );
 }
