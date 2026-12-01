@@ -31,6 +31,7 @@ import UserLicenses from "@/modules/Securities/pages/UserLicenses"
 import Inventory from '../modules/Inventory/Inventory'
 import InventoryDashboard from '../modules/Inventory/pages/InventoryDashboard'
 import ProductSetup from '../modules/Inventory/pages/ProductSetup'
+import InventoryOperations from '../modules/Inventory/pages/InventoryOperations'
 import ModulePlaceholder from '../modules/Inventory/pages/ModulePlaceholder'
 
 export default function AppRoutes() {
@@ -89,7 +90,7 @@ export default function AppRoutes() {
         <Route path="product-setup" element={<Navigate to="product-setup/products" replace />} />
         <Route path="warehouse-management" element={<ModulePlaceholder title="Warehouse Management" description="Manage warehouses, zones, bins, and capacity." />} />
         <Route path="inventory-management" element={<ModulePlaceholder title="Inventory Management" description="Manage stock levels, valuations, and replenishment." />} />
-        <Route path="inventory-operations" element={<ModulePlaceholder title="Inventory Operations" description="Manage goods receipts, issues, transfers, and adjustments." />} />
+        <Route path="inventory-operations/*" element={<InventoryOperations />} />
         <Route path="reports" element={<ModulePlaceholder title="Inventory Reports" description="Comprehensive stock, aging, movement, and discrepancy reports." />} />
         <Route path="configuration" element={<ModulePlaceholder title="Configuration" description="Inventory settings, policies, and system parameters." />} />
       </Route>
