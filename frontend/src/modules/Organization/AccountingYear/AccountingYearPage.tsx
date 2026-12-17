@@ -46,7 +46,7 @@ type ApiAccountingYear = {
   financeMonths: ApiFinanceMonth[];
 };
 
-  // Pure mapper: "OPEN" | "CLOSED" -> display status
+// Pure mapper: "OPEN" | "CLOSED" -> display status
 const mapYearStatus = (status: string): YearStatus => {
   if (status === "OPEN") return "Active";
   if (status === "CLOSED") return "Closed";
@@ -65,43 +65,38 @@ export default function AccountingYearPage() {
 
   const [years, setYears] = useState<AccountingYear[]>([]);
 
-  // Starts as `true` because the mount effect fetches immediately; subsequent
-  // callers (event handlers) toggle loading themselves, so no state is updated
-  // synchronously here.
   const [loading, setLoading] = useState(true);
 
   const selectedYear = years.find((y) => y.id === selectedYearId);
 
-  const loadAccountingYears = useCallback(async (): Promise<AccountingYear[]> => {
+  const loadAccountingYears = useCallback(async (): Promise<
+    AccountingYear[]
+  > => {
     try {
       const yearData = await apiClient.get(
         "/api/accountingYear/accounting-Year",
       );
 
-      return (
-        (
-          yearData.data.data as ApiAccountingYear[]
-        ).map((year) => ({
-          id: year.id,
-          label: year.yearName,
+      return (yearData.data.data as ApiAccountingYear[]).map((year) => ({
+        id: year.id,
+        label: year.yearName,
 
-          dateRange: formatDateRange(year.fromDate, year.toDate),
+        dateRange: formatDateRange(year.fromDate, year.toDate),
 
-          status: mapYearStatus(year.status),
+        status: mapYearStatus(year.status),
 
-          closedPeriods: year.financeMonths.filter(
-            (m) => m.financeStatus === "Closed",
-          ).length,
+        closedPeriods: year.financeMonths.filter(
+          (m) => m.financeStatus === "Closed",
+        ).length,
 
-          totalPeriods: year.financeMonths.length,
+        totalPeriods: year.financeMonths.length,
 
-          // The API payload carries richer month fields than the display type,
-          // so the raw shapes flow through (same behavior as before).
-          financeMonths: year.financeMonths as unknown as FinanceMonth[],
+        // The API payload carries richer month fields than the display type,
+        // so the raw shapes flow through (same behavior as before).
+        financeMonths: year.financeMonths as unknown as FinanceMonth[],
 
-          createdBy: year.createdBy ?? undefined,
-        })) as AccountingYear[]
-      );
+        createdBy: year.createdBy ?? undefined,
+      })) as AccountingYear[];
     } catch (error) {
       console.error(error);
 
@@ -110,13 +105,16 @@ export default function AccountingYearPage() {
     }
   }, []);
 
-  const applyAccountingYears = useCallback((incomingYears: AccountingYear[]) => {
-    setYears(incomingYears);
+  const applyAccountingYears = useCallback(
+    (incomingYears: AccountingYear[]) => {
+      setYears(incomingYears);
 
-    if (incomingYears.length > 0) {
-      setSelectedYearId(incomingYears[0].id);
-    }
-  }, []);
+      if (incomingYears.length > 0) {
+        setSelectedYearId(incomingYears[0].id);
+      }
+    },
+    [],
+  );
 
   const fetchAccountingYear = useCallback(async () => {
     try {
@@ -125,6 +123,7 @@ export default function AccountingYearPage() {
       setLoading(false);
     }
   }, [applyAccountingYears, loadAccountingYears]);
+
   const handleCreateYear = async (data: {
     fromDate: string;
     toDate: string;
@@ -144,8 +143,6 @@ export default function AccountingYearPage() {
   };
 
   useEffect(() => {
-    // `loading` starts as true and is cleared once the request settles; the
-    // state update happens only after the await, never synchronously.
     void (async () => {
       try {
         const incomingYears = await loadAccountingYears();
@@ -165,15 +162,15 @@ export default function AccountingYearPage() {
 
     return (year.financeMonths ?? []).map((month, idx: number) => {
       // The stored months keep the full API shape (audit trail etc.)
-      const m = month as unknown as ApiFinanceMonth
+      const m = month as unknown as ApiFinanceMonth;
+      const [monthName, periodYear] = (m.period ?? "").split(" ");
       const start = new Date(m.startDate);
       const end = new Date(m.endDate);
       const now = new Date();
-
       return {
         id: m.id,
-        month: m.period.split(" ")[0],
-        year: m.period.split(" ")[1],
+        month: monthName,
+        year: periodYear,
 
         status: m.financeStatus as PeriodStatus,
 
@@ -232,30 +229,46 @@ export default function AccountingYearPage() {
       </div>
 
       {/* Content */}
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] lg:gap-6">
-        {/* Year List */}
-        <div className="min-w-0 space-y-3">
-          {years.map((year) => (
-            <YearListItem
-              key={year.id}
-              year={year}
-              isSelected={year.id === selectedYearId}
-              onSelect={() => setSelectedYearId(year.id)}
-            />
-          ))}
-        </div>
-
-        {/* Period Grid */}
-        {selectedYear && (
-          <div className="min-w-0">
-            <PeriodGrid
-              year={selectedYear}
-              periods={getPeriodsForYear(selectedYear)}
-              onPeriodClick={setSelectedPeriod}
-            />
+      {!loading && years.length === 0 ? (
+        <div className="flex min-h-[300px] items-center justify-center">
+          <div className="text-center">
+            <h3 className="text-base font-medium text-slate-700">
+              No accounting years found
+            </h3>
+            <p className="mt-2 text-sm text-slate-500">
+              No accounting years have been configured yet.
+            </p>
+            <p className="mt-1 text-sm text-slate-500">
+              Create a new accounting year to get started.
+            </p>
           </div>
-        )}
-      </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] lg:gap-6">
+          {/* Year List */}
+          <div className="min-w-0 space-y-3">
+            {years.map((year) => (
+              <YearListItem
+                key={year.id}
+                year={year}
+                isSelected={year.id === selectedYearId}
+                onSelect={() => setSelectedYearId(year.id)}
+              />
+            ))}
+          </div>
+
+          {/* Period Grid */}
+          {selectedYear && (
+            <div className="min-w-0">
+              <PeriodGrid
+                year={selectedYear}
+                periods={getPeriodsForYear(selectedYear)}
+                onPeriodClick={setSelectedPeriod}
+              />
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Modal */}
       <Modal
