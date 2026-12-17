@@ -28,7 +28,7 @@ export default function PeriodGrid({ year, periods, onPeriodClick }: Props) {
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5 mb-6">
         {periods.map((period) => (
           <PeriodCard
-            key={period.month}
+            key={period.id}
             period={period}
             onClick={() => onPeriodClick?.(period)}
           />
