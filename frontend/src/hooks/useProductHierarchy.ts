@@ -13,7 +13,7 @@ import type {
   HierarchyMutationResponse,
   HierarchyNode,
   UpdateHierarchyInput,
-} from '@/services/inventory/productSetup/productHierarchy.types'
+} from '@/types/inventory/productSetup/productHierarchy.types'
 
 export const PRODUCT_HIERARCHY_QUERY_KEY = ['productHierarchy']
 

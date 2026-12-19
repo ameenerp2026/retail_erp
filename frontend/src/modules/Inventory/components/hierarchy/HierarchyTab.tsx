@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState,useEffect } from 'react'
 import {
   Building2,
   ChevronDown,
@@ -9,15 +9,22 @@ import {
   Tags,
   X,
 } from 'lucide-react'
-import toast from 'react-hot-toast'
+
 import { Modal } from '@/components/shared/Modal'
 import { FieldWrap, SelectInput, TextInput } from '../shared/formControls'
 import TabToolbar, { GhostButton, PrimaryButton } from '../shared/TabToolbar'
 import {
-  MOCK_HIERARCHY_NODES,
   type HierarchyLevel,
   type HierarchyNode,
 } from './hierarchy.mock'
+import type { HierarchyNode as ApiHierarchyNode } from '@/types/inventory/productSetup/productHierarchy.types'
+
+import {
+  useCreateHierarchy,
+  useMoveHierarchy,
+  useProductHierarchyTree,
+  useUpdateHierarchy,
+} from '../../../../hooks/useProductHierarchy'   // your hook file's path
 
 type TreeNode = HierarchyNode & {
   children: TreeNode[]
@@ -41,6 +48,7 @@ const LEVEL_BADGE_CLASSES: Record<HierarchyLevel, string> = {
   DEPARTMENT: 'bg-indigo-600 text-white',
   SECTION: 'bg-purple-100 text-purple-700',
 }
+
 
 function buildTree(nodes: HierarchyNode[]): TreeNode[] {
   const nodesById = new Map<number, TreeNode>()
@@ -404,6 +412,11 @@ function HierarchyRows({
   )
 }
 
+function flattenTree(nodes: ApiHierarchyNode[]): HierarchyNode[] {
+
+  return nodes.flatMap(({ children, ...node }) => [node, ...flattenTree(children)])
+}
+
 function SummaryCard({
   label,
   count,
@@ -427,17 +440,30 @@ function SummaryCard({
 }
 
 export default function HierarchyTab() {
-  const [nodes, setNodes] = useState<HierarchyNode[]>(() =>
-    MOCK_HIERARCHY_NODES.map((node) => ({ ...node })),
-  )
+
+  const { data: apiTree = [], isLoading } = useProductHierarchyTree()
+  const nodes = useMemo(() => flattenTree(apiTree), [apiTree])
+
+  const createMutation = useCreateHierarchy()
+  const updateMutation = useUpdateHierarchy()
+  const moveMutation = useMoveHierarchy()
+
   const [search, setSearch] = useState('')
-  const [expanded, setExpanded] = useState<Set<number>>(
-    () => new Set(MOCK_HIERARCHY_NODES.filter((node) => node.level !== 'SECTION').map((node) => node.id)),
-  )
+  const [expanded, setExpanded] = useState<Set<number>>(new Set())
+  const [expandedReady, setExpandedReady] = useState(false)
   const [nodeEditor, setNodeEditor] = useState<NodeEditorState | null>(null)
   const [moveOpen, setMoveOpen] = useState(false)
 
+  // Expand groups and departments once, when the data first arrives
+  useEffect(() => {
+    if (!expandedReady && nodes.length > 0) {
+      setExpanded(new Set(nodes.filter((n) => n.level !== 'SECTION').map((n) => n.id)))
+      setExpandedReady(true)
+    }
+  }, [nodes, expandedReady])
+
   const tree = useMemo(() => buildTree(nodes), [nodes])
+
   const searchResults = useMemo(() => {
     const query = search.trim().toLowerCase()
     const visibleIds = new Set<number>()
@@ -446,13 +472,9 @@ export default function HierarchyTab() {
 
     const nodesById = new Map(nodes.map((node) => [node.id, node]))
     nodes.forEach((node) => {
-      if (
-        !node.code.toLowerCase().includes(query) &&
-        !node.name.toLowerCase().includes(query)
-      ) {
+      if (!node.code.toLowerCase().includes(query) && !node.name.toLowerCase().includes(query)) {
         return
       }
-
       visibleIds.add(node.id)
       let parentId = node.parentId
       while (parentId !== null) {
@@ -466,13 +488,12 @@ export default function HierarchyTab() {
 
     return { visibleIds, ancestorIds }
   }, [nodes, search])
+
   const visibleTree = useMemo(
-    () =>
-      searchResults.visibleIds
-        ? filterTree(tree, searchResults.visibleIds)
-        : tree,
+    () => (searchResults.visibleIds ? filterTree(tree, searchResults.visibleIds) : tree),
     [tree, searchResults],
   )
+
   const counts = useMemo(
     () => ({
       groups: nodes.filter((node) => node.level === 'GROUP').length,
@@ -507,46 +528,36 @@ export default function HierarchyTab() {
     setNodeEditor({ editingNode: node, level: node.level, parentId: node.parentId })
   }
 
-  const saveNode = (code: string, name: string) => {
+  const saveNode = async (code: string, name: string) => {
     if (!nodeEditor) return
-
-    // TODO: Persist hierarchy changes through the Hierarchy API when available.
-    if (nodeEditor.editingNode) {
-      const editedId = nodeEditor.editingNode.id
-      setNodes((previous) =>
-        previous.map((node) => (node.id === editedId ? { ...node, code, name } : node)),
-      )
-      toast.success(`${LEVEL_LABELS[nodeEditor.level]} updated successfully`)
-    } else {
-      const newNode: HierarchyNode = {
-        id: nodes.reduce((highestId, node) => Math.max(highestId, node.id), 0) + 1,
-        code,
-        name,
-        level: nodeEditor.level,
-        parentId: nodeEditor.parentId,
-        status: 'ACTIVE',
+    try {
+      if (nodeEditor.editingNode) {
+        await updateMutation.mutateAsync({ id: nodeEditor.editingNode.id, input: { code, name } })
+      } else {
+        await createMutation.mutateAsync({
+          code,
+          name,
+          level: nodeEditor.level,
+          parentId: nodeEditor.parentId,
+        })
       }
-      setNodes((previous) => [...previous, newNode])
-      toast.success(`${LEVEL_LABELS[nodeEditor.level]} added successfully`)
+      setNodeEditor(null)
+    } catch {
+      // the hook already shows the error; keep the modal open
     }
-
-    setNodeEditor(null)
   }
 
-  const moveNode = (nodeId: number, parentId: number) => {
-    const movingNode = nodes.find((node) => node.id === nodeId)
-    if (!movingNode) return
-
-    // TODO: Persist hierarchy moves through the Hierarchy API when available.
-    setNodes((previous) =>
-      previous.map((node) => (node.id === nodeId ? { ...node, parentId } : node)),
-    )
-    toast.success(`${LEVEL_LABELS[movingNode.level]} moved successfully`)
-    setMoveOpen(false)
+  const moveNode = async (nodeId: number, parentId: number) => {
+    try {
+      await moveMutation.mutateAsync({ id: nodeId, newParentId: parentId })
+      setMoveOpen(false)
+    } catch {
+      // the hook already shows the error
+    }
   }
 
   const editorParent =
-    nodeEditor?.parentId === null || nodeEditor?.parentId === undefined
+    nodeEditor?.parentId == null
       ? null
       : nodes.find((node) => node.id === nodeEditor.parentId) ?? null
 
@@ -574,15 +585,13 @@ export default function HierarchyTab() {
               label="Move"
               onClick={() => setMoveOpen(true)}
             />
-            <PrimaryButton
-              icon={<Plus size={14} />}
-              label="New Group"
-              onClick={() => openAdd(null)}
-            />
+            <PrimaryButton icon={<Plus size={14} />} label="New Group" onClick={() => openAdd(null)} />
           </div>
         </div>
 
-        {visibleTree.length > 0 ? (
+        {isLoading ? (
+          <p className="px-4 py-10 text-center text-sm text-slate-500">Loading hierarchy…</p>
+        ) : visibleTree.length > 0 ? (
           <div className="p-3">
             <HierarchyRows
               nodes={visibleTree}
@@ -613,12 +622,9 @@ export default function HierarchyTab() {
         />
       )}
       {moveOpen && (
-        <MoveNodeModal
-          nodes={nodes}
-          onClose={() => setMoveOpen(false)}
-          onMove={moveNode}
-        />
+        <MoveNodeModal nodes={nodes} onClose={() => setMoveOpen(false)} onMove={moveNode} />
       )}
     </div>
   )
 }
+

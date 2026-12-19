@@ -5,7 +5,7 @@ import type {
   AttributeValue,
   CreatedAttributeDefinition,
   RenameItem,
-} from './attribute.types'
+} from '../../../types/inventory/productSetup/attribute.types'
 
 type ApiResponse<T> = {
   message: string

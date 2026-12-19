@@ -6,7 +6,7 @@ import type {
   AttributeDefinition,
   CreatedAttributeDefinition,
   RenameItem,
-} from '@/services/inventory/productSetup/attribute.types'
+} from '@/types/inventory/productSetup/attribute.types'
 
 type AttributeDraftRow = {
   fieldKey: string

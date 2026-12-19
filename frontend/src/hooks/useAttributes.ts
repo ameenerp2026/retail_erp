@@ -14,7 +14,7 @@ import type {
   AttributeValue,
   CreatedAttributeDefinition,
   RenameItem,
-} from '@/services/inventory/productSetup/attribute.types'
+} from '@/types/inventory/productSetup/attribute.types'
 
 export const ATTRIBUTES_QUERY_KEY = ['attributes']
 

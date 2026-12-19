@@ -4,7 +4,7 @@ import type {
   HierarchyMutationResponse,
   HierarchyNode,
   UpdateHierarchyInput,
-} from './productHierarchy.types'
+} from '../../../types/inventory/productSetup/productHierarchy.types'
 
 type ApiResponse<T> = {
   message: string
@@ -12,6 +12,7 @@ type ApiResponse<T> = {
 }
 
 const PRODUCT_HIERARCHY_PATH = '/api/productSetup/product-hierarchy'
+
 
 export const getTree = async (): Promise<HierarchyNode[]> => {
   const response = await apiClient.get<ApiResponse<HierarchyNode[]>>(
