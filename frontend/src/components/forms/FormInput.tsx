@@ -87,7 +87,7 @@ const FormInput = forwardRef<HTMLInputElement | HTMLSelectElement | HTMLTextArea
           />
         ) : type === 'select' ? (
 
-          console.log('FormInput options:', options),
+          // console.log('FormInput options:', options),
           <select
             ref={ref as React.Ref<HTMLSelectElement>}
             className={baseClass}

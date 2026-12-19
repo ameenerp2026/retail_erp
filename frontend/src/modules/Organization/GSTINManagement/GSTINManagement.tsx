@@ -37,24 +37,26 @@ export default function GSTINManagement() {
         (error as { response?: { data?: { message?: string } } })?.response
           ?.data?.message || "Failed to add GSTIN",
       );
+      throw error;
     }
   }
 
   const filteredRecords = useMemo(() => {
-    if (!search) return gstins;
+     const query = search.trim().toLowerCase();
+     if (!query) return gstins;
+
     return gstins.filter(
       (r: GSTINRecord) =>
-        r.gstin.toLowerCase().includes(search.toLowerCase()) ||
-        r.state.toLowerCase().includes(search.toLowerCase()) ||
-        r.organizationUnit?.organizationUnit
-          ?.toLowerCase()
-          .includes(search.toLowerCase()),
+        r.gstin?.toLowerCase().includes(query) ||
+        r.state?.toLowerCase().includes(query) ||
+        r.organizationUnit?.organizationUnit?.toLowerCase().includes(query) ||
+        r.registrationType?.toLowerCase().includes(query),
     );
   }, [search, gstins]);
 
   function handleReVerify(record: GSTINRecord) {
     console.log("Re-verify", record.gstin);
-    //     // call API to re-verify
+    // call API to re-verify
   }
 
   const columns = getGSTINColumns(
@@ -63,17 +65,17 @@ export default function GSTINManagement() {
   );
   const totalGSTINs = gstins.length;
 
-  //  const verifiedCount = gstins.filter(
-  //     (item) => item.status === "Verified"
-  //   ).length;
+  const verifiedCount = gstins.filter(
+    (item: { status: string }) => item.status === "VERIFIED",
+  ).length;
 
-  //   const pendingCount = gstins.filter(
-  //     (item) => item.status === "Pending"
-  //   ).length;
+  const pendingCount = gstins.filter(
+    (item: { status: string }) => item.status === "PENDING",
+  ).length;
 
-  //   const failedCount = gstins.filter(
-  //     (item) => item.status === "Failed"
-  //   ).length;
+  const failedCount = gstins.filter(
+    (item: { status: string }) => item.status === "FAILED",
+  ).length;
 
   const statCards = [
     {
@@ -82,19 +84,21 @@ export default function GSTINManagement() {
     },
     {
       ...GSTIN_STAT_CARDS[1],
-      count: 0,
-      //count: verifiedCount,
+      // count: 0,
+      count: verifiedCount,
     },
-    // {
-    //   ...GSTIN_STAT_CARDS[2],
-    //   count: pendingCount,
-    // },
     {
       ...GSTIN_STAT_CARDS[2],
-      //count: failedCount,
-      count: 0,
+      // count: 0,
+      count: pendingCount,
+    },
+    {
+      ...GSTIN_STAT_CARDS[3],
+      count: failedCount,
+      // count: 0,
     },
   ];
+
   if (!hasPermission("GSTIN_VIEW")) {
     return (
       <div className="page-shell">
@@ -140,7 +144,7 @@ export default function GSTINManagement() {
         <Search size={14} className="text-slate-400" />
         <input
           type="text"
-          placeholder="Search GSTIN, state, unit..."
+          placeholder="Search GSTIN, state, unit, type..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="text-sm outline-none flex-1 bg-transparent"

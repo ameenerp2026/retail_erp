@@ -1,7 +1,7 @@
-import { Request,Response } from "express";
+import { Request, Response } from "express";
 import { AuthRequest } from "../../../middleware/auth.middleware.js";
 import {
- createGST,
+  createGST,
   getGSTDetails,
 } from "../../../services/admin/organization/GSTINManagement.service.js";
 
@@ -9,7 +9,7 @@ export const creategstDetailsController = async (
   req: AuthRequest,
   res: Response
 ) => {
-  console.log('createGST',req.body)
+  console.log('createGST', req.body)
   try {
 
     if (!req.user) {
@@ -17,19 +17,30 @@ export const creategstDetailsController = async (
         message: "Unauthorized",
       });
     }
-    
+
     const result = await createGST({
       ...req.body,
       createdById: req.user.id,
     });
-   
+
     return res.status(201).json({
       message: "GST details saved successfully",
       data: result,
-      
+
     });
   } catch (error) {
     console.error(error);
+
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "P2002"
+    ) {
+      return res.status(409).json({
+        message: "This GSTIN already exists.",
+      });
+    }
 
     return res.status(500).json({
       message: "Failed to save GST details",
