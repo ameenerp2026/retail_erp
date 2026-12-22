@@ -8,7 +8,7 @@ const AttributesTab = lazy(() => import('../components/attributes/AttributesTab'
 const UomTab = lazy(() => import('../components/uom/UomTab'))
 const TaxTab = lazy(() => import('../components/tax/TaxTab'))
 
-// No backend yet: only shown as design previews
+// No backend yet: these show sample data
 const ProductsTab = lazy(() => import('../components/products/ProductsTab'))
 const BrandsTab = lazy(() => import('../components/brands/BrandsTab'))
 const PricingTab = lazy(() => import('../components/pricing/PricingTab'))
@@ -20,6 +20,10 @@ const KittingTab = lazy(() => import('../components/kitting/KittingTab'))
 
 const preview = (title: string, screen: ReactNode) => (
   <PreviewScreen title={title}>{screen}</PreviewScreen>
+)
+
+const withSampleData = (title: string, screen: ReactNode) => (
+  <PreviewScreen title={title} showSampleData>{screen}</PreviewScreen>
 )
 
 export default function ProductSetup() {
@@ -43,7 +47,6 @@ export default function ProductSetup() {
             >
               <Icon size={15} className="shrink-0" />
               <span>{tab.label}</span>
-              {tab.comingSoon && <span className="text-[10px] text-slate-400">Soon</span>}
             </NavLink>
           );
         })}
@@ -52,19 +55,19 @@ export default function ProductSetup() {
       {/* Tab content */}
       <div className="mt-4">
         <Routes>
-          <Route index element={<Navigate to="hierarchy" replace />} />
-          <Route path="products" element={preview('Products', <ProductsTab />)} />
+          <Route index element={<Navigate to="products" replace />} />
+          <Route path="products" element={withSampleData('Products', <ProductsTab />)} />
           <Route path="hierarchy" element={<HierarchyTab />} />
-          <Route path="brands" element={preview('Brands', <BrandsTab />)} />
+          <Route path="brands" element={withSampleData('Brands', <BrandsTab />)} />
           <Route path="attributes" element={<AttributesTab />} />
           <Route path="uom" element={<UomTab />} />
           <Route path="pricing" element={preview('Pricing', <PricingTab />)} />
           <Route path="tax" element={<TaxTab />} />
           <Route path="vendors" element={preview('Vendor Mapping', <VendorMappingTab />)} />
-          <Route path="barcode" element={preview('Barcode', <BarcodeTab />)} />
-          <Route path="inv-config" element={preview('Inventory Configuration', <InventoryConfigTab />)} />
-          <Route path="activity" element={preview('Product Activity', <ActivityTab />)} />
-          <Route path="kitting" element={preview('Kitting & Bundles', <KittingTab />)} />
+          <Route path="barcode" element={withSampleData('Barcode', <BarcodeTab />)} />
+          <Route path="inv-config" element={withSampleData('Inventory Configuration', <InventoryConfigTab />)} />
+          <Route path="activity" element={withSampleData('Product Activity', <ActivityTab />)} />
+          <Route path="kitting" element={withSampleData('Kitting & Bundles', <KittingTab />)} />
         </Routes>
       </div>
     </div>

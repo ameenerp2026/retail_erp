@@ -50,8 +50,10 @@ and rates that may be out of date; invoice drafts use the rate that is stored.
 
 ## Not available yet
 
-- Products, brands, pricing, stock, inventory months and user licenses are shown
-  as "coming soon". They have no backend.
+- The dashboard figures and the Products, Brands, Barcode, Inv. Config, Activity
+  and Kitting tabs show sample data. They have no backend, so nothing is saved.
+- Pricing, vendor mapping, the inventory dashboard, stock, inventory months and
+  user licenses are shown as "coming soon". They have no backend.
 - E-invoices and e-way bills are saved as drafts only. They are not sent to the
   government portals, so they have no IRN or EWB number.
 - Exchange rates are entered by hand.

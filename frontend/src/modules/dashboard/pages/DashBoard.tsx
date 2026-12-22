@@ -1,21 +1,12 @@
 //import AdminDashboard from '../DashboardRouter/AdminDashboard';
 import { lazy } from 'react'
-import { env } from '@/config/env'
-import PreviewScreen from '@/components/shared/PreviewScreen'
-import HomeDashboard from './HomeDashboard'
 
-// The figures on this dashboard have no backend yet
+// The figures on this dashboard are sample data: there is no dashboard API yet
 const TenantAdminDashBoard = lazy(() => import('./DashboardRouter/TenantAdminDashBoard'))
 
 function DashBoard() {
 
-  if (!env.useMocks) return <HomeDashboard />
-
-  return (
-    <PreviewScreen title="Dashboard">
-      <TenantAdminDashBoard />
-    </PreviewScreen>
-  )
+  return <TenantAdminDashBoard />
 
 
   ///Don't delete future use

@@ -16,20 +16,18 @@ export interface ProductSetupTabItem {
   key: string
   label: string
   icon: LucideIcon
-  /** No backend yet */
-  comingSoon?: true
 }
 
 /** The in-page tabs of Product Setup, matching the Figma design order. */
 export const PRODUCT_SETUP_TABS: ProductSetupTabItem[] = [
-  { key: 'products', label: 'Products', icon: Package, comingSoon: true },
+  { key: 'products', label: 'Products', icon: Package },
   { key: 'hierarchy', label: 'Hierarchy', icon: GitFork },
-  { key: 'brands', label: 'Brands', icon: Star, comingSoon: true },
+  { key: 'brands', label: 'Brands', icon: Star },
   { key: 'attributes', label: 'Attributes', icon: Sliders },
   { key: 'uom', label: 'UOM', icon: Scale },
   { key: 'tax', label: 'Tax', icon: Receipt },
-  { key: 'barcode', label: 'Barcode', icon: ScanBarcode, comingSoon: true },
-  { key: 'inv-config', label: 'Inv. Config', icon: SlidersHorizontal, comingSoon: true },
-  { key: 'activity', label: 'Activity', icon: Activity, comingSoon: true },
-  { key: 'kitting', label: 'Kitting & Bundles', icon: Boxes, comingSoon: true },
+  { key: 'barcode', label: 'Barcode', icon: ScanBarcode },
+  { key: 'inv-config', label: 'Inv. Config', icon: SlidersHorizontal },
+  { key: 'activity', label: 'Activity', icon: Activity },
+  { key: 'kitting', label: 'Kitting & Bundles', icon: Boxes },
 ]
