@@ -1,42 +1,34 @@
+import type { Prisma } from '@prisma/client'
 import prisma from '../../../config/prisma.js'
+import { accountingYearWhere, getDataAccess } from '../../../utils/admin/securities/dataAccess.js'
 
-// export const createFinanceMonth = async (data: any) => {
-//   return prisma.financeMonth.create({
-//     data: {
-//       period: data.period,
-//       startDate: new Date(data.startDate),
-//       endDate: new Date(data.endDate),
-//       financeStatus: data.financeStatus,
-//     updatedAt: data.updatedAt
-//     },
-//   });
-// };
-export const getFinanceMonths = async () => {
-  return prisma.financeMonth.findMany({
-    orderBy: { startDate: "desc" },
-  });
-};
+const monthInclude = {
+  accountingYear: { select: { id: true, yearName: true } },
+  auditLogs: {
+    select: {
+      id: true,
+      action: true,
+      createdAt: true,
+      performedBy: { select: { name: true } },
+    },
+    orderBy: { createdAt: 'desc' },
+  },
+} satisfies Prisma.FinanceMonthInclude
 
-export const getFinanceMonthById = async (accountingYearId: number) => {
-  return prisma.financeMonth.findMany({
+// Finance months are created together with their accounting year
+export const getFinanceMonths = async (userId: number) =>
+  prisma.financeMonth.findMany({
+    where: { accountingYear: { is: accountingYearWhere(await getDataAccess(userId)) } },
+    include: monthInclude,
+    orderBy: { startDate: 'desc' },
+  })
+
+export const getFinanceMonthsByYear = async (accountingYearId: number, userId: number) =>
+  prisma.financeMonth.findMany({
     where: {
       accountingYearId,
+      accountingYear: { is: accountingYearWhere(await getDataAccess(userId)) },
     },
-    orderBy: {
-      startDate: "asc",
-    },
-  });
-};
-
-// export const updateFinanceMonth = async (id: number, data: any) => {
-//   return prisma.financeMonth.update({
-//     where: { id },
-//     data,
-//   });
-// };
-
-// export const deleteFinanceMonth = async (id: number) => {
-//   return prisma.financeMonth.delete({
-//     where: { id },
-//   });
-// };
+    include: monthInclude,
+    orderBy: { startDate: 'asc' },
+  })

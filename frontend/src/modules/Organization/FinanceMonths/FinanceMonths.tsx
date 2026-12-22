@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Download, Plus, RefreshCw } from "lucide-react";
+import { Download } from "lucide-react";
 import PeriodTable from "./components/FinanceTable";
 import FinanceSetupStatCards from "./components/FinanceSetupStatCards";
 import FinanceActivityTimeline from "./components/FinanceActivityTimeline";
@@ -10,10 +10,8 @@ import {
   DEFAULT_FINANCE_FILTERS,
   type FinanceFilterState,
 } from "./financeFilterState";
-import {
-  useGetFinanceMonths,
-  useGetFinanceActivity,
-} from "@/hooks/admin/organization/useFinanceService";
+import { toFinanceActivity } from "./financeActivity";
+import { useGetFinanceMonths } from "@/hooks/admin/organization/useFinanceService";
 import type { FinancePeriod, FinanceStat } from "@/types/finance";
 import { formatDate, formatDateTime } from "@/utils/dateFormat";
 import { exportToPDF, type ExportColumn } from "@/utils/exportData";
@@ -54,10 +52,17 @@ export default function FinanceMonths() {
 
   const { data: financeMonths = [], isLoading: periodsLoading } =
     useGetFinanceMonths();
-  const { data: activity = [] } = useGetFinanceActivity();
+  const activity = useMemo(() => toFinanceActivity(financeMonths), [financeMonths]);
+  const years = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const { accountingYear } of financeMonths) {
+      if (accountingYear) names.set(String(accountingYear.id), accountingYear.yearName);
+    }
+    return [...names].map(([id, name]) => ({ id, name }));
+  }, [financeMonths]);
 
   const filteredPeriods = useMemo(() => {
-    const { search, status } = appliedFilters;
+    const { search, status, yearId } = appliedFilters;
     const needle = search.trim().toLowerCase();
 
     return financeMonths.filter((period: FinancePeriod) => {
@@ -67,6 +72,7 @@ export default function FinanceMonths() {
       ) {
         return false;
       }
+      if (yearId && String(period.accountingYearId) !== yearId) return false;
       if (needle && !period.period?.toLowerCase().includes(needle)) {
         return false;
       }
@@ -90,19 +96,19 @@ export default function FinanceMonths() {
         id: "open",
         type: "open",
         label: "Open Periods",
-        value: String(openCount || 5),
+        value: String(openCount),
       },
       {
         id: "closed",
         type: "closed",
         label: "Closed Periods",
-        value: String(closedCount || 3),
+        value: String(closedCount),
       },
       {
         id: "provisional",
         type: "provisional",
         label: "Provisional",
-        value: String(provisionalCount || 2),
+        value: String(provisionalCount),
       },
     ];
   }, [financeMonths]);
@@ -119,8 +125,7 @@ export default function FinanceMonths() {
         <div>
           <h1 className="page-title">Finance Months</h1>
           <p className="page-subtitle">
-            Manage and monitor finance period status across all organization
-            units
+            Finance periods of your accounting years
           </p>
         </div>
         <div className="page-actions">
@@ -137,22 +142,6 @@ export default function FinanceMonths() {
             <Download size={13} />
             <span className="hidden sm:inline">Export Periods</span>
           </button>
-          <button
-            type="button"
-            className="flex h-9 items-center gap-2 rounded-[14px] border border-slate-200 bg-[#F5F7FB] px-3 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 sm:px-4 cursor-pointer"
-          >
-            <RefreshCw size={13} />
-            <span className="hidden sm:inline">Sync FY</span>
-          </button>
-          <button
-            type="button"
-            className="flex h-9 items-center gap-2 rounded-[14px] bg-[linear-gradient(#093055,#043793)] px-3 text-xs font-semibold text-white transition hover:opacity-95 sm:px-4 cursor-pointer"
-          >
-            <Plus size={13} />
-            <span className="hidden xs:inline sm:inline">
-              Create Adjustment
-            </span>
-          </button>
         </div>
       </div>
 
@@ -161,6 +150,7 @@ export default function FinanceMonths() {
 
       {/* Filters — FY · Organization · Search · Status · Apply */}
       <FinanceFilters
+        years={years}
         value={draftFilters}
         onChange={setDraftFilters}
         onApply={applyFilters}

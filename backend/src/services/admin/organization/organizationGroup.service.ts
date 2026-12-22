@@ -1,28 +1,16 @@
 import prisma from "../../../config/prisma.js";
+import type { OrganizationGroupInput } from "../../../validations/admin/organizationGroup.validation.js";
+import { getDataAccess } from "../../../utils/admin/securities/dataAccess.js";
 
-export const createOrganizationGroup = async (data: any) => {
-  return prisma.organizationGroup.create({
-    data: {
-      shortName: data.shortName,
-      financialYear: data.financialYear,
-      currency: data.currency,
+export const createOrganizationGroup = async (data: OrganizationGroupInput) =>
+  prisma.organizationGroup.create({ data });
 
-      companyName: data.companyName,
-      cinNumber: data.cinNumber,
-      panNumber: data.panNumber,
-      email: data.email,
-      phoneNumber: data.phoneNumber,
-      website: data.website,
-      address: data.address,
+export const getOrganizationGroup = async (userId: number) => {
+  const access = await getDataAccess(userId);
 
-      state: data.state,
-      country: data.country,
-      pinCode: data.pinCode,
-    },
+  return prisma.organizationGroup.findMany({
+    where: access.isGlobal ? {} : { id: { in: access.memberGroupIds } },
   });
-};
-export const getOrganizationGroup = async () => {
-  return prisma.organizationGroup.findMany();
 };
 
 export const getOrganizationGroupById = async (id: number) => {
@@ -33,32 +21,5 @@ export const getOrganizationGroupById = async (id: number) => {
   });
 };
 
-export const updateOrganizationGroup = async (
-  id: number,
-  data: any
-) => {
-  return prisma.organizationGroup.update({
-    where: {
-      id,
-    },
-    data: {
-      shortName: data.shortName,
-      logoUrl: data.logoUrl,
-      financialYear: data.financialYear,
-      currency: data.currency,
-
-      companyName: data.companyName,
-      cinNumber: data.cinNumber,
-      panNumber: data.panNumber,
-      email: data.email,
-      phoneNumber: data.phoneNumber,
-      website: data.website,
-      address: data.address,
-
-      state: data.state,
-      country: data.country,
-      pinCode: data.pinCode,
-      status: data.status,
-    },
-  });
-};
+export const updateOrganizationGroup = async (id: number, data: OrganizationGroupInput) =>
+  prisma.organizationGroup.update({ where: { id }, data });

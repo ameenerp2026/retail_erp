@@ -13,10 +13,14 @@ import {
   BarChart2,
 } from "lucide-react";
 
+import SecuritiesIcon from "@/components/shared/SecuritiesIcon";
+
 export interface Tab {
   label: string;
   path: string;
   icon?: LucideIcon;
+  /** The page exists in the menu but has no backend yet */
+  comingSoon?: true;
 }
 
 export interface ModuleRoute {
@@ -25,39 +29,6 @@ export interface ModuleRoute {
   basePath: string;
   tabs?: Tab[];
 }
-
-const SecuritiesIcon = (props: React.SVGProps<SVGSVGElement>) => (
-  <svg
-    width="18"
-    height="18"
-    viewBox="0 0 18 18"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    {...props}
-  >
-    <path
-      d="M4.4989 2.24951H13.497L16.4964 6.74859L8.99797 16.4966L1.49951 6.74859L4.4989 2.24951Z"
-      stroke="currentColor"
-      strokeWidth="1.49969"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    <path
-      d="M8.24807 2.24951L5.99854 6.74859L8.99792 16.4966L11.9973 6.74859L9.74776 2.24951"
-      stroke="currentColor"
-      strokeWidth="1.49969"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    <path
-      d="M1.49951 6.74854H16.4964"
-      stroke="currentColor"
-      strokeWidth="1.49969"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
 
 export const MODULE_ROUTES: ModuleRoute[] = [
   {
@@ -76,7 +47,7 @@ export const MODULE_ROUTES: ModuleRoute[] = [
       { label: "Business Location", path: "businessLocation" },
       { label: "Accounting Year", path: "accounting-year" },
       { label: "Finance Month", path: "finance-month" },
-      { label: "Inventory Month", path: "inventory-month" },
+      { label: "Inventory Month", path: "inventory-month", comingSoon: true },
       { label: "GSTIN Management", path: "gstin" },
       { label: "GST State Details", path: "gst-state" },
     ],
@@ -104,7 +75,7 @@ export const MODULE_ROUTES: ModuleRoute[] = [
       { label: "Role Wizard", path: "role-wizard" },
       { label: "Users", path: "users" },
       { label: "User Logs", path: "user-logs" },
-      { label: "User License", path: "user-licenses" },
+      { label: "User License", path: "user-licenses", comingSoon: true },
     ],
   },
 
@@ -114,8 +85,8 @@ export const MODULE_ROUTES: ModuleRoute[] = [
     basePath: "/utilities",
     tabs: [
       { label: "Data Import", path: "data-import" },
-      { label: "E-Invoice Generator", path: "e-invoice" },
-      { label: "E-Way Bill Generator", path: "e-way-bill" },
+      { label: "E-Invoice Drafts", path: "e-invoice" },
+      { label: "E-Way Bill Drafts", path: "e-way-bill" },
     ],
   },
 
@@ -128,25 +99,29 @@ export const MODULE_ROUTES: ModuleRoute[] = [
         label: "Inventory Dashboard",
         path: "dashboard",
         icon: LayoutDashboard,
+        comingSoon: true,
       },
       { label: "Product Setup", path: "product-setup", icon: Package },
       {
         label: "Warehouse Management",
         path: "warehouse-management",
         icon: Warehouse,
+        comingSoon: true,
       },
       {
         label: "Inventory Management",
         path: "inventory-management",
         icon: Layers,
+        comingSoon: true,
       },
       {
         label: "Inventory Operations",
         path: "inventory-operations",
         icon: ArrowLeftRight,
+        comingSoon: true,
       },
-      { label: "Reports", path: "reports", icon: BarChart2 },
-      { label: "Configuration", path: "configuration", icon: Settings },
+      { label: "Reports", path: "reports", icon: BarChart2, comingSoon: true },
+      { label: "Configuration", path: "configuration", icon: Settings, comingSoon: true },
     ],
   },
 ];

@@ -1,34 +1,14 @@
 import { useState } from 'react'
-import {
-  AlertTriangle,
-  ClipboardList,
-  Loader2,
-  CheckCircle2,
-  Printer,
-  Download,
-  Truck,
-} from 'lucide-react'
+import { AlertTriangle, ClipboardList, Loader2 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { utilitiesService } from '@/services/utilitiesService'
-import type { CreateEWayBillPayload } from '@/types/EwayBill'
-import { generateDocumentPdf } from '@/utils/generateDocumentPdf'
+import type { CreateEWayBillPayload, EWayBillCreateResult } from '@/types/EwayBill'
+import { getApiErrorMessage } from '@/utils/apiError'
+import { formatDate } from '@/utils/dateFormat'
+import DraftDocument, { type DraftDocumentSpec } from '../components/Documents/DraftDocument'
 
-
-function todayISODate() {
-  const now = new Date()
-  const y = now.getFullYear()
-  const m = String(now.getMonth() + 1).padStart(2, '0')
-  const d = String(now.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
-}
-
-const TODAY = todayISODate()
-
-const GENERATING_STEPS = [
-  'Validating shipment details...',
-  'Authenticating with NIC portal...',
-  'Generating EWB number...',
-]
+// The server checks the date against India time, so the form does too
+const TODAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
 
 const SUPPLY_TYPE_LABELS: Record<string, string> = {
   b2b: 'Business to Business',
@@ -36,35 +16,48 @@ const SUPPLY_TYPE_LABELS: Record<string, string> = {
   d2c: 'Direct to Consumer',
 }
 
-// Demo-only helper — no real IRP/GSP call happens anywhere in this flow.
-function fakeEwbNumber() {
-  return Array.from({ length: 12 }, () => Math.floor(Math.random() * 10)).join('')
-}
-
-type Stage = 'form' | 'generating' | 'generated'
-
-type GeneratedResult = {
-  ewbNumber: string
-  ewbDate: string
-  validUntil: string
-  documentNumber: string
-  documentDate: string
-  supplyTypeLabel: string
-  fromLegalName: string
-  fromGstin: string
-  fromCity: string
-  toLegalName: string
-  toGstin: string
-  toCity: string
-  hsnCode: string
-  taxableValue: number
-  vehicleNumber: string
-  transportModeLabel: string
-  distanceKm: number
+function toDraftSpec(bill: EWayBillCreateResult, transportModeLabel: string): DraftDocumentSpec {
+  return {
+    title: 'E-Way Bill',
+    documentNumber: bill.documentNumber,
+    notice:
+      'It has not been sent to the e-way bill portal, so it has no EWB number. Generate the e-way bill on the government portal before you move the goods.',
+    sections: [
+      {
+        title: 'SHIPMENT DETAILS',
+        fields: [
+          { label: 'Document Date', value: formatDate(bill.documentDate) },
+          { label: 'Supply Type', value: SUPPLY_TYPE_LABELS[bill.supplyType] ?? bill.supplyType },
+          { label: 'HSN Code', value: bill.hsnCode },
+        ],
+      },
+      {
+        title: 'ENTITY DETAILS',
+        fields: [
+          { label: 'From GSTIN', value: bill.seller.gstin },
+          { label: 'To GSTIN', value: bill.toGstin },
+          { label: 'Buyer', value: bill.toLegalName ?? '—' },
+          { label: 'From City', value: bill.fromCity ?? '—' },
+          { label: 'To City', value: bill.toCity ?? '—' },
+        ],
+      },
+      {
+        title: 'LOGISTICS & TRANSPORT',
+        fields: [
+          { label: 'Mode', value: transportModeLabel },
+          { label: 'Vehicle Number', value: bill.vehicleNumber },
+          { label: 'Distance', value: `${bill.distanceKm} km` },
+          { label: 'Estimated Validity', value: `Until ${formatDate(bill.validUntil)}` },
+        ],
+      },
+    ],
+    totalLabel: 'Taxable Value',
+    totalValue: Number(bill.taxableValue),
+  }
 }
 
 export default function EWayBillPage() {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error } = useQuery({
     queryKey: ['e-way-bill-form-options'],
     queryFn: utilitiesService.getEWayBillFormOptions,
   })
@@ -85,10 +78,9 @@ export default function EWayBillPage() {
   const [transportMode, setTransportMode] = useState('')
   const [distanceKm, setDistanceKm] = useState('')
 
-  const [stage, setStage] = useState<Stage>('form')
-  const [stepIndex, setStepIndex] = useState(0)
+  const [isSaving, setIsSaving] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
-  const [result, setResult] = useState<GeneratedResult | null>(null)
+  const [result, setResult] = useState<DraftDocumentSpec | null>(null)
 
   function resetForm() {
     setTransactionType('')
@@ -107,11 +99,6 @@ export default function EWayBillPage() {
     setTransportMode('')
     setDistanceKm('')
     setResult(null)
-    setStage('form')
-  }
-
-  function delay(ms: number) {
-    return new Promise((resolve) => setTimeout(resolve, ms))
   }
 
   async function handleSubmit() {
@@ -158,125 +145,26 @@ export default function EWayBillPage() {
       transportMode: transportMode as CreateEWayBillPayload['transportMode'],
       distanceKm: distanceKmNum,
     }
-    console.log({
-  
-  toGstin: payload.toGstin,
-  hsnCode: payload.hsnCode,
-  vehicleNumber: payload.vehicleNumber,
-  fromPin: payload.fromPin,
-  toPin: payload.toPin,
-  fromCity: payload.fromCity,
-  toCity: payload.toCity,
-  toLegalName: payload.toLegalName,
-}, {
-  lengths: {
-   
-    toGstin: payload.toGstin?.length,
-    hsnCode: payload.hsnCode?.length,
-    vehicleNumber: payload.vehicleNumber?.length,
-    fromPin: payload.fromPin?.length,
-    toPin: payload.toPin?.length,
-    fromCity: payload.fromCity?.length,
-    toCity: payload.toCity?.length,
-    toLegalName: payload.toLegalName?.length,
-  }
-})
 
-    setStage('generating')
-    setStepIndex(0)
-
-    // Advance the fake progress steps on a fixed cadence, independent of
-    // when the real API call actually resolves.
-    const stepTimer = setInterval(() => {
-      setStepIndex((i) => Math.min(i + 1, GENERATING_STEPS.length - 1))
-    }, 900)
-
-    const minAnimationTime = delay(GENERATING_STEPS.length * 900)
-
+    setIsSaving(true)
     try {
-      const [createResult] = await Promise.all([
-        utilitiesService.createEWayBill(payload),
-        minAnimationTime,
-      ])
-
-      const sellerProfile = data.sellerGstProfiles.find((p) => String(p.id) === sellerGstProfileId)
-      const supplyTypeLabel = SUPPLY_TYPE_LABELS[supplyType] ?? supplyType
-      const transportModeLabel =
-        data.transportModes.find((m) => m.value === transportMode)?.label ?? transportMode
-
-      setResult({
-        ewbNumber: fakeEwbNumber(),
-        ewbDate: new Date().toISOString(),
-        validUntil: String(createResult.validUntil),
-        documentNumber: createResult.documentNumber,
-        documentDate,
-        supplyTypeLabel,
-        fromLegalName: sellerProfile?.label ?? '—',
-        fromGstin: sellerProfile?.gstin ?? '',
-        fromCity: fromCity || '—',
-        toLegalName: toLegalName || '—',
-        toGstin,
-        toCity: toCity || '—',
-        hsnCode,
-        taxableValue: taxableValueNum,
-        vehicleNumber,
-        transportModeLabel,
-        distanceKm: distanceKmNum,
-      })
-      setStage('generated')
-    } catch {
-      setSubmitError('Could not create the e-way bill. Please check the details and try again.')
-      setStage('form')
+      const bill = await utilitiesService.createEWayBill(payload)
+      const label = data.transportModes.find((m) => m.value === transportMode)?.label ?? transportMode
+      setResult(toDraftSpec(bill, label))
+    } catch (cause) {
+      setSubmitError(getApiErrorMessage(cause, 'Could not save the e-way bill. Please try again.'))
     } finally {
-      clearInterval(stepTimer)
+      setIsSaving(false)
     }
   }
-  function handleDownloadPdf() {
-  if (!result) return
 
-  generateDocumentPdf({
-    documentTitle: 'E-Way Bill',
-    referenceLabel: 'E-WAY BILL NUMBER (EWB)',
-    referenceValue: result.ewbNumber,
-    metaLine: `Generated: ${new Date(result.ewbDate).toLocaleString('en-IN')}    Valid Until: ${new Date(result.validUntil).toLocaleDateString('en-IN')}`,
-    sectionRows: [
-      [
-        {
-          title: 'SHIPMENT DETAILS',
-          fields: [
-            { label: 'Document No', value: result.documentNumber },
-            { label: 'Document Date', value: result.documentDate },
-            { label: 'Supply Type', value: result.supplyTypeLabel },
-            { label: 'HSN Code', value: result.hsnCode },
-          ],
-        },
-        {
-          title: 'ENTITY DETAILS',
-          fields: [
-            { label: 'From GSTIN', value: result.fromGstin },
-            { label: 'To GSTIN', value: result.toGstin },
-            { label: 'From City', value: result.fromCity },
-            { label: 'To City', value: result.toCity },
-          ],
-        },
-      ],
-      [
-        {
-          title: 'LOGISTICS & TRANSPORT',
-          fields: [
-            { label: 'Mode', value: result.transportModeLabel },
-            { label: 'Vehicle Number', value: result.vehicleNumber },
-            { label: 'Distance', value: `${result.distanceKm} km` },
-          ],
-        },
-      ],
-    ],
-    totalLabel: 'Taxable Value',
-    totalValue: `Rs. ${result.taxableValue.toLocaleString('en-IN')}`,
-    footerNote: 'Demo preview — this e-way bill was saved locally and was not submitted to any government system.',
-    filename: `e-way-bill-${result.ewbNumber}.pdf`,
-  })
-}
+  if (error) {
+    return (
+      <div role="alert" className="page-shell text-sm text-red-600">
+        {getApiErrorMessage(error, 'Could not load this form. Please try again.')}
+      </div>
+    )
+  }
 
   if (isLoading || !data) {
     return <div className="page-shell text-sm text-slate-500">Loading...</div>
@@ -286,190 +174,21 @@ export default function EWayBillPage() {
     <div className="page-shell">
       <div className="page-header">
         <div>
-          <h1 className="page-title">E-Way Bill Generator</h1>
-          <p className="page-subtitle">Generate e-way bills for goods transport compliance</p>
+          <h1 className="page-title">E-Way Bill Drafts</h1>
+          <p className="page-subtitle">Prepare transport details for the government e-way bill portal</p>
         </div>
       </div>
 
-      {stage === 'generated' && result ? (
-        <div>
-          <div className="mb-4 flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3">
-            <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-600" />
-            <div>
-              <p className="text-sm font-bold text-emerald-700">E-Way Bill Generated Successfully</p>
-              <p className="text-xs text-emerald-600/80">Real-time registration with NIC portal was successful.</p>
-            </div>
-          </div>
-
-          <div className="section-card">
-            <div className="mb-5 flex flex-col gap-3 border-b border-slate-100 pb-5 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <p className="text-[10px] font-semibold tracking-wide text-slate-400">E-WAY BILL NUMBER (EWB)</p>
-                <p className="mt-1 break-all text-sm font-bold text-[#043793]">{result.ewbNumber}</p>
-                <p className="mt-1.5 text-xs text-slate-400">
-                  Generated:{' '}
-                  <span className="font-medium text-slate-500">
-                    {new Date(result.ewbDate).toLocaleString('en-IN')}
-                  </span>
-                  <span className="mx-2">·</span>
-                  Valid Until:{' '}
-                  <span className="font-medium text-slate-500">
-                    {new Date(result.validUntil).toLocaleDateString('en-IN')}
-                  </span>
-                </p>
-              </div>
-              <div className="flex shrink-0 gap-2">
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-                >
-                  <Printer size={13} /> Print
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDownloadPdf}
-                  className="flex h-9 items-center gap-1.5 rounded-xl bg-[linear-gradient(#093055,#043793)] px-3 text-xs font-semibold text-white"
-                >
-                  <Download size={13} /> Download PDF
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-[110px_1fr_1fr_170px]">
-              <div className="flex flex-col items-center gap-1.5">
-                <div className="flex h-24 w-24 items-center justify-center rounded-xl border border-slate-200 bg-slate-50">
-                  <Truck size={32} className="text-slate-300" />
-                </div>
-                <p className="text-center text-[10px] leading-tight text-slate-400">Demo EWB — placeholder only</p>
-              </div>
-
-              <div>
-                <p className="mb-2 text-[10px] font-semibold tracking-wide text-slate-400">SHIPMENT DETAILS</p>
-                <dl className="space-y-1.5 text-xs">
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-400">Document No</dt>
-                    <dd className="font-semibold text-slate-700">{result.documentNumber}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-400">Document Date</dt>
-                    <dd className="font-semibold text-slate-700">{result.documentDate}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-400">Supply Type</dt>
-                    <dd className="font-semibold text-slate-700">{result.supplyTypeLabel}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-400">HSN Code</dt>
-                    <dd className="font-semibold text-slate-700">{result.hsnCode}</dd>
-                  </div>
-                </dl>
-              </div>
-
-              <div>
-                <p className="mb-2 text-[10px] font-semibold tracking-wide text-slate-400">ENTITY DETAILS</p>
-                <dl className="space-y-1.5 text-xs">
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-400">From GSTIN</dt>
-                    <dd className="font-semibold text-slate-700">{result.fromGstin}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-400">To GSTIN</dt>
-                    <dd className="font-semibold text-slate-700">{result.toGstin}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-400">From City</dt>
-                    <dd className="font-semibold text-slate-700">{result.fromCity}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-400">To City</dt>
-                    <dd className="font-semibold text-slate-700">{result.toCity}</dd>
-                  </div>
-                </dl>
-              </div>
-
-              <div className="rounded-xl bg-slate-50 p-3">
-                <p className="mb-2 text-[10px] font-semibold tracking-wide text-slate-400">LOGISTICS & TRANSPORT</p>
-                <dl className="space-y-1.5 text-xs">
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-400">Mode</dt>
-                    <dd className="font-semibold text-slate-700">{result.transportModeLabel}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-400">Vehicle</dt>
-                    <dd className="font-semibold text-slate-700">{result.vehicleNumber}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-400">Distance</dt>
-                    <dd className="font-semibold text-slate-700">{result.distanceKm} km</dd>
-                  </div>
-                  <div className="mt-2 flex justify-between gap-3 border-t border-slate-200 pt-2">
-                    <dt className="font-semibold text-slate-500">Taxable Value</dt>
-                    <dd className="text-sm font-bold text-[#043793]">
-                      ₹{result.taxableValue.toLocaleString('en-IN')}
-                    </dd>
-                  </div>
-                </dl>
-              </div>
-            </div>
-
-            <div className="mt-5 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
-              <p className="flex items-center gap-1.5 text-xs text-slate-400">
-                <ClipboardList size={13} className="shrink-0" />
-                E-Way Bill has been successfully registered with the NIC portal.
-              </p>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={resetForm}
-                  className="h-9 rounded-xl border border-red-200 px-4 text-xs font-semibold text-red-600 hover:bg-red-50"
-                >
-                  Cancel EWB
-                </button>
-                <button
-                  type="button"
-                  onClick={resetForm}
-                  className="h-9 rounded-xl bg-[linear-gradient(#093055,#043793)] px-4 text-xs font-semibold text-white"
-                >
-                  Done
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <p className="mt-3 text-center text-[10px] text-slate-300">
-            Demo preview — this e-way bill was saved locally and was not submitted to any government system.
-          </p>
-        </div>
+      {result ? (
+        <DraftDocument spec={result} onNew={resetForm} />
       ) : (
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_320px]">
           <div className="section-card">
             <h2 className="section-title mb-4">Bill Details</h2>
 
-            {stage === 'generating' ? (
-              <div className="flex min-h-[280px] flex-col items-center justify-center gap-2 text-center">
-                <Loader2 size={32} className="animate-spin text-[#0aa6a6]" />
-                <p className="mt-2 text-sm font-semibold text-[#043793]">Generating E-Way Bill...</p>
-                <p className="text-xs text-slate-400">Connecting to GST e-way bill API</p>
-                <ul className="mt-3 space-y-1.5 text-left">
-                  {GENERATING_STEPS.map((step, i) => (
-                    <li key={step} className="flex items-center gap-2 text-xs">
-                      {i < stepIndex ? (
-                        <CheckCircle2 size={13} className="shrink-0 text-emerald-500" />
-                      ) : i === stepIndex ? (
-                        <Loader2 size={13} className="shrink-0 animate-spin text-[#0aa6a6]" />
-                      ) : (
-                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-slate-200" />
-                      )}
-                      <span className={i <= stepIndex ? 'text-slate-600' : 'text-slate-300'}>{step}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : (
               <>
                 {submitError && (
-                  <div className="mb-4 rounded-xl border border-red-100 bg-red-50 px-4 py-2.5 text-xs text-red-600">
+                  <div role="alert" className="mb-4 rounded-xl border border-red-100 bg-red-50 px-4 py-2.5 text-xs text-red-600">
                     {submitError}
                   </div>
                 )}
@@ -545,7 +264,18 @@ export default function EWayBillPage() {
                       type="text"
                       value={toGstin}
                       onChange={(e) => setToGstin(e.target.value.toUpperCase())}
-                      placeholder="07AABCS1429B1ZC"
+                      placeholder={supplyType && supplyType !== 'b2b' ? 'GSTIN, or URP if unregistered' : '07AABCS1429B1ZC'}
+                      className="h-10 w-full rounded-[10px] border border-slate-200 bg-slate-50 px-3 text-sm outline-none placeholder:text-slate-400/70 focus:border-[#043793]/40 focus:ring-2 focus:ring-[#043793]/10"
+                    />
+                  </label>
+
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-semibold text-slate-400">Buyer Name</span>
+                    <input
+                      type="text"
+                      value={toLegalName}
+                      onChange={(e) => setToLegalName(e.target.value)}
+                      placeholder="Legal name of the buyer"
                       className="h-10 w-full rounded-[10px] border border-slate-200 bg-slate-50 px-3 text-sm outline-none placeholder:text-slate-400/70 focus:border-[#043793]/40 focus:ring-2 focus:ring-[#043793]/10"
                     />
                   </label>
@@ -671,12 +401,13 @@ export default function EWayBillPage() {
                 <button
                   type="button"
                   onClick={handleSubmit}
-                  className="mt-6 flex h-10 w-full items-center justify-center rounded-[14px] bg-[linear-gradient(#093055,#043793)] text-sm font-semibold text-white"
+                  disabled={isSaving}
+                  className="mt-6 flex h-10 w-full items-center justify-center gap-2 rounded-[14px] bg-[linear-gradient(#093055,#043793)] text-sm font-semibold text-white disabled:opacity-60"
                 >
-                  Generate E-Way Bill
+                  {isSaving && <Loader2 size={14} className="animate-spin" />}
+                  {isSaving ? 'Saving...' : 'Save Draft'}
                 </button>
               </>
-            )}
           </div>
 
           <div className="space-y-4">

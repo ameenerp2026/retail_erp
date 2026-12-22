@@ -1,12 +1,14 @@
 import { Request, Response } from 'express'
 import { usersService } from '../../../services/admin/securities/users.service.js'
+import { toAppError } from "../../../utils/apiError.js";
 
 const EMAIL_RE = /^\S+@\S+\.\S+$/
 
 const toIdOrNull = (v: unknown): number | null =>
   v === undefined || v === null || v === '' ? null : Number(v)
 
-const handleError = (error: any, res: Response) => {
+const handleError = (cause: unknown, res: Response) => {
+  const error = toAppError(cause);
   if (error.code === 'P2002') return res.status(409).json({ message: 'Email already exists' })
   if (error.status) return res.status(error.status).json({ message: error.message })
   console.error(error)
@@ -22,8 +24,8 @@ export const getUsers = async (req: Request, res: Response) => {
         : undefined
 
     const [data, counts] = await Promise.all([
-      usersService.list(search),
-      usersService.counts(),
+      usersService.list(req.user!.id, search),
+      usersService.counts(req.user!.id),
     ])
 
     return res.status(200).json({ message: 'Users fetched successfully', data, counts })
@@ -40,7 +42,7 @@ export const getUserById = async (req: Request, res: Response) => {
       return res.status(400).json({ message: 'Invalid user id' })
     }
 
-    const data = await usersService.getById(id)
+    const data = await usersService.getById(id, req.user!.id)
     return res.status(200).json({ message: 'User fetched successfully', data })
   } catch (error) {
     return handleError(error, res)
@@ -74,7 +76,7 @@ export const createUser = async (req: Request, res: Response) => {
 
     const data = await usersService.create(
       { name, email, password, roleId, organizationUnitId, reportingManagerId },
-      (req as any).user.id,
+      req.user!.id,
     )
     return res.status(201).json({ message: 'User created successfully', data })
   } catch (error) {
@@ -108,7 +110,7 @@ export const updateUser = async (req: Request, res: Response) => {
     const data = await usersService.update(
       id,
       { name, email, roleId, organizationUnitId, reportingManagerId },
-      (req as any).user.id,
+      req.user!.id,
     )
     return res.status(200).json({ message: 'User updated successfully', data })
   } catch (error) {
@@ -127,7 +129,7 @@ export const updateUserStatus = async (req: Request, res: Response) => {
       return res.status(400).json({ message: 'isActive must be true or false' })
     }
 
-    const data = await usersService.setActive(id, isActive, (req as any).user.id)
+    const data = await usersService.setActive(id, isActive, req.user!.id)
     return res.status(200).json({
       message: isActive ? 'User activated successfully' : 'User deactivated successfully',
       data,

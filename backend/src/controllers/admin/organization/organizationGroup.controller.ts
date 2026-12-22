@@ -5,27 +5,24 @@ import {
   getOrganizationGroupById,
   updateOrganizationGroup
 } from "../../../services/admin/organization/organizationGroup.service.js";
+import { organizationGroupSchema } from "../../../validations/admin/organizationGroup.validation.js";
+import { parseId, parseInput, sendError } from "../../../utils/apiError.js";
 
 export const createOrgGroupController = async (
   req: Request,
   res: Response
 ) => {
-  console.log('createOrgGroupController',req.body)
   try {
     
-    const result = await createOrganizationGroup(req.body);
+    const result = await createOrganizationGroup(parseInput(organizationGroupSchema, req.body));
 
     return res.status(201).json({
       message: "Organization group saved successfully",
       data: result,
     });
   } catch (error) {
-    console.error(error);
 
-    return res.status(500).json({
-      message: "Failed to save organization group",
-      error: error instanceof Error ? error.message : error,
-    });
+    return sendError(res, error);
   }
 };
 export const getOrgGroupController = async (
@@ -33,7 +30,7 @@ export const getOrgGroupController = async (
   res: Response
 ) => {
    try {
-     const groups = await getOrganizationGroup();
+     const groups = await getOrganizationGroup(req.user!.id);
 
   if (!groups) {
       return res.status(404).json({
@@ -46,11 +43,8 @@ export const getOrgGroupController = async (
       data: groups,
     });
   }
-   catch (error: any) {
-    return res.status(500).json({
-      message: "Failed to fetch organization group",
-      error: error.message,
-    });
+   catch (error) {
+    return sendError(res, error);
   }
    
 }
@@ -60,7 +54,7 @@ export const getOrgGroupByIdController = async (
 ) => {
   try {
     
-    const id = Number(req.params.id);
+    const id = parseId(req.params.id);
 
     const result = await getOrganizationGroupById(id);
 
@@ -74,11 +68,8 @@ export const getOrgGroupByIdController = async (
       message: "Organization group fetched successfully",
       data: result,
     });
-  } catch (error: any) {
-    return res.status(500).json({
-      message: "Failed to fetch organization group",
-      error: error.message,
-    });
+  } catch (error) {
+    return sendError(res, error);
   }
 };
 
@@ -86,24 +77,20 @@ export const updateOrgGroupController = async (
   req: Request,
   res: Response
 ) => {
-    console.log('Body',res)
   try {
     
-    const id = Number(req.params.id);
+    const id = parseId(req.params.id);
 
     const result = await updateOrganizationGroup(
       id,
-      req.body
+      parseInput(organizationGroupSchema, req.body)
     );
 
     return res.status(200).json({
       message: "Organization group updated successfully",
       data: result,
     });
-  } catch (error: any) {
-    return res.status(500).json({
-      message: "Failed to update organization group",
-      error: error.message,
-    });
+  } catch (error) {
+    return sendError(res, error);
   }
 };

@@ -1,14 +1,11 @@
 import type {
   SubLedger,
-  SubLedgerStat,
   SubLedgerType,
   CreateSubLedgerRequest,
   UpdateSubLedgerRequest,
   LedgerOption,
 } from '@/types/subLedger'
-import { MOCK_SUB_LEDGERS, MOCK_SUB_LEDGER_STATS } from '@/mocks/subLedger.mock'
 import apiClient from '@/services/apiClient'
-import { fromMockOrApi } from '@/services/dataSource'
 import { ledgerService } from '@/services/admin/finance/ledgerService'
 
 const API_BASE = '/api/finance/sub-ledgers'
@@ -59,16 +56,9 @@ function mapToSubLedger(raw: RawSubLedger): SubLedger {
 }
 
 export const subLedgerService = {
-  getStats: () =>
-    fromMockOrApi(MOCK_SUB_LEDGER_STATS, () =>
-      apiClient.get<SubLedgerStat[]>(`${API_BASE}/stats`).then((res) => res.data)
-    ),
-
   getSubLedgers: async (): Promise<SubLedger[]> => {
-    return fromMockOrApi(MOCK_SUB_LEDGERS, async () => {
-      const res = await apiClient.get<{ success: boolean; data: RawSubLedger[] }>(API_BASE)
-      return res.data.data.map(mapToSubLedger)
-    })
+    const res = await apiClient.get<{ success: boolean; data: RawSubLedger[] }>(API_BASE)
+    return res.data.data.map(mapToSubLedger)
   },
 
   // real ledgers for the "Linked Ledger" dropdown — reuses the ledgers list

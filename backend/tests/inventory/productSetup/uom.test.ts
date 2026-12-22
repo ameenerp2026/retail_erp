@@ -5,10 +5,10 @@ import prisma from '../../../src/config/prisma.js'
 
 const base = '/api/productSetup/uom'
 let token: string
+let gstUqcId: number
 
-beforeAll(async () => {
-  const res = await request(app).post('/api/auth/login').send({ email: 'test@example.com', password: 'TestPassword123!' })
-  token = res.body.token // check your real response shape
+const uomBody = (extra: object = {}) => ({
+  shortName: 'PCS', name: 'Pieces', gstUqcId, decimalPlaces: 0, ...extra,
 })
 
 beforeEach(async () => { await prisma.uom.deleteMany() })
@@ -19,6 +19,10 @@ beforeAll(async () => {
     .send({ email: 'test@example.com', password: 'TestPassword123!' })
   token = res.body.token
   if (!token) throw new Error(`Login failed (${res.status}): run tests/seed.ts first`)
+
+  const uqc = await prisma.gstUqc.findFirst({ select: { id: true } })
+  if (!uqc) throw new Error('No GST UQC found: apply the migrations to the test database first')
+  gstUqcId = uqc.id
 })
 
 describe('GET /uom', () => {
@@ -35,8 +39,8 @@ describe('GET /uom', () => {
     it('filters by status', async () => {
     await prisma.uom.createMany({
       data: [
-        { code: 'PCS', name: 'Pieces', status: 'ACTIVE', createdById: 1 },
-        { code: 'BOX', name: 'Box', status: 'INACTIVE', createdById: 1 },
+        { shortName: 'PCS', name: 'Pieces', status: 'ACTIVE', gstUqcId, createdById: 1 },
+        { shortName: 'BOX', name: 'Box', status: 'INACTIVE', gstUqcId, createdById: 1 },
       ],
     })
     const res = await request(app)
@@ -45,7 +49,7 @@ describe('GET /uom', () => {
       .set('Authorization', `Bearer ${token}`)
     expect(res.status).toBe(200)
     expect(res.body.data).toHaveLength(1)
-    expect(res.body.data[0].code).toBe('BOX')
+    expect(res.body.data[0].shortName).toBe('BOX')
 })
   // cases 2 to 5: you write them
 })
@@ -54,15 +58,15 @@ describe('POST /uom', () => {
   it('returns 401 without a token', async () => {
     const res = await request(app)
       .post(base)
-      .send({ code: 'PCS', name: 'Pieces' })
+      .send(uomBody())
     expect(res.status).toBe(401)
   })
 
-  it('returns 400 when the code has a digit', async () => {
+  it('returns 400 when the short name has a digit', async () => {
     const res = await request(app)
       .post(base)
       .set('Authorization', `Bearer ${token}`)
-      .send({ code: 'P1S', name: 'Pieces' })
+      .send(uomBody({ shortName: 'P1S' }))
     expect(res.status).toBe(400)
   })
 
@@ -70,21 +74,21 @@ describe('POST /uom', () => {
     const res = await request(app)
       .post(base)
       .set('Authorization', `Bearer ${token}`)
-      .send({ code: 'PCS', name: '   ' })
+      .send(uomBody({ name: '   ' }))
     expect(res.status).toBe(400)
   })
 
-  it('returns 201 and uppercases the code', async () => {
+  it('returns 201 and uppercases the short name', async () => {
     const res = await request(app)
       .post(base)
       .set('Authorization', `Bearer ${token}`)
-      .send({ code: 'pcs', name: 'Pieces' })
+      .send(uomBody({ shortName: 'pcs' }))
     expect(res.status).toBe(201)
-    expect(res.body.data.code).toBe('PCS')
+    expect(res.body.data.shortName).toBe('PCS')
   })
 
-  it('returns 409 for a duplicate code', async () => {
-    const body = { code: 'PCS', name: 'Pieces' }
+  it('returns 409 for a duplicate short name', async () => {
+    const body = uomBody()
     await request(app).post(base).set('Authorization', `Bearer ${token}`).send(body)
     const res = await request(app).post(base).set('Authorization', `Bearer ${token}`).send(body)
     expect(res.status).toBe(409)
@@ -101,7 +105,7 @@ describe('PATCH /uom/:id/status', () => {
 
   it('returns 200 and changes the status', async () => {
     const uom = await prisma.uom.create({
-      data: { code: 'PCS', name: 'Pieces', status: 'ACTIVE', createdById: 1 },
+      data: { shortName: 'PCS', name: 'Pieces', status: 'ACTIVE', gstUqcId, createdById: 1 },
     })
     const res = await request(app)
       .patch(`${base}/${uom.id}/status`)
@@ -113,7 +117,7 @@ describe('PATCH /uom/:id/status', () => {
 
   it('returns 400 for a lowercase status', async () => {
     const uom = await prisma.uom.create({
-      data: { code: 'PCS', name: 'Pieces', status: 'ACTIVE', createdById: 1 },
+      data: { shortName: 'PCS', name: 'Pieces', status: 'ACTIVE', gstUqcId, createdById: 1 },
     })
     const res = await request(app)
       .patch(`${base}/${uom.id}/status`)

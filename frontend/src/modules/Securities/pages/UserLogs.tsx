@@ -11,9 +11,20 @@ import {
 } from 'lucide-react'
 import DateRangeDropdown, { type DateRange } from '../components/UserLogs/DateRangeDropdown'
 import {useUserLogs } from '@/hooks/securities/userLogshooks'
-import {  type Severity } from '@/types/securities/securities.types'  
+import type { AuditLog, Severity } from '@/types/securities/securities.types'  
 import { useAuth } from '@/context/useAuth'
+import { exportToCSV, type ExportColumn } from '@/utils/exportData'
 
+
+const EXPORT_COLUMNS: ExportColumn<AuditLog>[] = [
+  { header: 'Date', accessor: (log) => formatDateTime(new Date(log.createdAt)) },
+  { header: 'Severity', accessor: (log) => log.level },
+  { header: 'Action', accessor: (log) => log.action },
+  { header: 'Module', accessor: (log) => log.module },
+  { header: 'User', accessor: (log) => log.userName },
+  { header: 'Description', accessor: (log) => log.description },
+  { header: 'IP Address', accessor: (log) => log.ipAddress },
+]
 
 const FILTERS: Array<'All' | Severity> = [
   'All',
@@ -76,17 +87,14 @@ export default function UserLogs() {
 
 const {
   data: logsResponse,
+  isLoading,
 } = useUserLogs();
 
 const logs = useMemo(() => logsResponse?.data ?? [], [logsResponse]);
-console.log('logs', logs) 
-console.log('First log:', logs[0]);
-console.log('Number of logs:', logs.length);
-
   const filteredLogs = useMemo(() => {
     const q = query.trim().toLowerCase()
     return logs.filter((log) => {
-      const matchesFilter = activeFilter === 'All' || log.level === activeFilter
+      const matchesFilter = activeFilter === 'All' || log.level.toUpperCase() === activeFilter
       const matchesQuery =
         !q ||
        String(log.userName ?? '').toLowerCase().includes(q) ||
@@ -139,6 +147,7 @@ console.log('Number of logs:', logs.length);
           {canExport && (
             <button
               type="button"
+              onClick={() => exportToCSV(filteredLogs, EXPORT_COLUMNS, "audit-logs.csv")}
               className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
             >
               <Download size={15} />
@@ -208,13 +217,11 @@ console.log('Number of logs:', logs.length);
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
         {filteredLogs.length === 0 ? (
           <div className="px-6 py-12 text-center text-sm text-slate-400">
-            No matching log entries.
+            {isLoading ? "Loading..." : "No matching log entries."}
           </div>
         ) : (
           filteredLogs.map((log, idx) => {
-             const meta = SEVERITY_META[
-  (log.level.charAt(0).toUpperCase() + log.level.slice(1)) as Severity
-];
+            const meta = SEVERITY_META[log.level.toUpperCase() as Severity] ?? SEVERITY_META.INFO
             const SeverityIcon = meta.icon
             const isExpanded = expandedId === log.id
             const canExpand = Boolean(log.diff)

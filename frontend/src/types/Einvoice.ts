@@ -50,3 +50,22 @@ export type CreateEInvoicePayload = {
   toCity?: string
   items: EInvoiceItemInput[]
 }
+
+/** The saved draft. Prisma decimals arrive as strings. */
+export type EInvoiceCreateResult = {
+  id: number
+  documentNumber: string
+  documentDate: string
+  toGstin: string
+  toLegalName: string | null
+  fromCity: string | null
+  toCity: string | null
+  seller: { gstin: string }
+  items: {
+    hsnCode: string
+    taxableValue: string | number
+    cgstRate: string | number
+    sgstRate: string | number
+    igstRate: string | number
+  }[]
+}

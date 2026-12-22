@@ -49,9 +49,20 @@ export type CreateEWayBillPayload = {
   distanceKm: number
 }
 
+/** The saved draft. Prisma decimals arrive as strings. */
 export type EWayBillCreateResult = {
   id: number
   documentNumber: string
+  documentDate: string
+  supplyType: string
+  toGstin: string
+  toLegalName: string | null
+  fromCity: string | null
+  toCity: string | null
+  hsnCode: string
+  taxableValue: string | number
+  vehicleNumber: string
+  distanceKm: number
   validUntil: string
-  [key: string]: unknown
+  seller: { gstin: string }
 }

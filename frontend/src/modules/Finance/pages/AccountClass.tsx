@@ -12,6 +12,16 @@ import { Modal } from "@/components/shared/Modal";
 import AccountClassForm from "@/modules/Finance/components/AccountClass/AccountClassForm";
 import ConfirmDialog from "@/components/shared/ConfirmDialog"; // adjust path if you have one; see note below
 import { useAuth } from "@/context/useAuth";
+import { exportToCSV, type ExportColumn } from "@/utils/exportData";
+
+const EXPORT_COLUMNS: ExportColumn<AccountClassRecord>[] = [
+  { header: "Code", accessor: (c) => c.code },
+  { header: "Class Name", accessor: (c) => c.name },
+  { header: "Account Group", accessor: (c) => c.parentGroup },
+  { header: "Description", accessor: (c) => c.description },
+  { header: "Linked Ledgers", accessor: (c) => c.linkedLedgers },
+  { header: "Status", accessor: (c) => c.status },
+];
 
 function AccountClass() {
   const { hasPermission } = useAuth();
@@ -144,7 +154,10 @@ function AccountClass() {
           </p>
         </div>
         <div className="flex gap-3">
-          <button className="h-10 px-4 rounded-full bg-[linear-gradient(#F3F4F6,#E5E7EB)] text-gray-700 flex items-center gap-1.5 text-sm font-medium hover:cursor-pointer hover:bg-gray-300 transition border border-gray-300">
+          <button
+            type="button"
+            onClick={() => exportToCSV(filteredClasses, EXPORT_COLUMNS, "account-classes.csv")}
+            className="h-10 px-4 rounded-full bg-[linear-gradient(#F3F4F6,#E5E7EB)] text-gray-700 flex items-center gap-1.5 text-sm font-medium hover:cursor-pointer hover:bg-gray-300 transition border border-gray-300">
             <Download size={16} />
             Export
           </button>

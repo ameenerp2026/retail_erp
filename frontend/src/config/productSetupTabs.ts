@@ -19,7 +19,7 @@ export interface ProductSetupTabItem {
 }
 
 /** The in-page tabs of Product Setup, matching the Figma design order. */
-export const PRODUCT_SETUP_TABS = [
+export const PRODUCT_SETUP_TABS: ProductSetupTabItem[] = [
   { key: 'products', label: 'Products', icon: Package },
   { key: 'hierarchy', label: 'Hierarchy', icon: GitFork },
   { key: 'brands', label: 'Brands', icon: Star },
@@ -30,6 +30,4 @@ export const PRODUCT_SETUP_TABS = [
   { key: 'inv-config', label: 'Inv. Config', icon: SlidersHorizontal },
   { key: 'activity', label: 'Activity', icon: Activity },
   { key: 'kitting', label: 'Kitting & Bundles', icon: Boxes },
-] as const
-
-export type ProductSetupTabKey = (typeof PRODUCT_SETUP_TABS)[number]['key']
+]

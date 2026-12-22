@@ -5,7 +5,6 @@ import {
   createCurrencyHandler,
   updateCurrencyHandler,
   deleteCurrencyHandler,
-  refreshCurrencyRateHandler,
 } from "../../../controllers/admin/finance/currency.controller.js";
 import { authMiddleware } from "../../../middleware/auth.middleware.js";
 import { authorize } from "../../../middleware/authorize.js";
@@ -40,13 +39,6 @@ router.delete(
   "/:id",
   authorize("CURRENCY_DELETE"),
   deleteCurrencyHandler
-);
-
-// Refresh currency rate — requires edit permission
-router.post(
-  "/:id/refresh",
-  authorize("CURRENCY_EDIT"),
-  refreshCurrencyRateHandler
 );
 
 export default router;

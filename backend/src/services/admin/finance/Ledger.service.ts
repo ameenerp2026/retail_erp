@@ -1,170 +1,154 @@
+import type { Prisma } from '@prisma/client';
 import prisma from '../../../config/prisma.js';
-// Function to generate a unique ledger code
-async function generateLedgerCode(tx: any): Promise<string> {
-  // Find the highest existing LED-### code and increment it.
-  // Runs inside the same transaction as the create, so two concurrent
-  // requests can't both generate the same code.
-  const last = await tx.ledger.findFirst({
-    where: { ledgerCode: { startsWith: 'LED-' } },
-    orderBy: { ledgerCode: 'desc' },
-    select: { ledgerCode: true },
+import { httpError } from '../../../utils/httpError.js';
+import { fieldError } from '../../../utils/apiError.js';
+import { lockInTransaction } from '../../../utils/advisoryLock.js';
+import { assertUnitAccess, getDataAccess, ledgerWhere } from '../../../utils/admin/securities/dataAccess.js';
+import { archivedName } from '../../../utils/admin/finance/archivedName.js';
+import type { LedgerInput } from '../../../validations/admin/finance.validation.js';
+
+const listInclude = {
+  accountClass: { select: { id: true, className: true } },
+  accountGroup: { select: { id: true, rootGroupName: true } },
+  currency: { select: { id: true, currencyCode: true, symbol: true } },
+} satisfies Prisma.LedgerInclude;
+
+const detailInclude = {
+  ...listInclude,
+  organizationUnit: { select: { id: true, organizationUnit: true } },
+} satisfies Prisma.LedgerInclude;
+
+const findAccessibleLedger = async (id: number, userId: number) => {
+  const ledger = await prisma.ledger.findFirst({
+    where: { AND: [{ id }, await ledgerWhere(await getDataAccess(userId))] },
   });
+  if (!ledger) throw httpError(404, 'Ledger not found', { code: 'NOT_FOUND' });
+  return ledger;
+};
 
-  let nextNumber = 1;
-  if (last?.ledgerCode) {
-    const match = last.ledgerCode.match(/^LED-(\d+)$/);
-    if (match) {
-      nextNumber = parseInt(match[1], 10) + 1;
-    }
+const validateReferences = async (input: LedgerInput, userId: number) => {
+  if (input.organizationUnitId) {
+    await assertUnitAccess(await getDataAccess(userId), input.organizationUnitId);
   }
+  const accountClass = await prisma.accountClass.findFirst({
+    where: { id: input.accountClassId, deletedAt: null },
+  });
+  if (!accountClass || accountClass.accountGroupId !== input.accountGroupId) {
+    throw fieldError(
+      'accountClassId',
+      'Selected Account Class does not belong to the selected Account Group',
+      422,
+      'MISMATCHED_GROUP_CLASS',
+    );
+  }
+};
 
-  return `LED-${String(nextNumber).padStart(3, '0')}`;
+/** Codes run LED-001, LED-002, ... and are compared as numbers, so LED-1000 follows LED-999. */
+async function generateLedgerCode(tx: Prisma.TransactionClient): Promise<string> {
+  await lockInTransaction(tx, 'finance.ledger_code');
+  const [{ last }] = await tx.$queryRaw<{ last: number }[]>`
+    SELECT COALESCE(MAX(CAST(SUBSTRING(ledger_code FROM 5) AS INTEGER)), 0) AS last
+    FROM finance.ledgers
+    WHERE ledger_code ~ '^LED-[0-9]{1,9}$'`;
+  return `LED-${String(last + 1).padStart(3, '0')}`;
 }
-//service to handle ledger operations
-export const ledgerService = {
-  // Function to create a new ledger
-  createLedger: async (input: any, userId?: number) => {
-    const {
-      ledgerName,
-      accountClassId,
-      accountGroupId,
-      balanceType,
-      openingBalance,
-      currencyId,
-      organizationUnitId,
-      gstApplicable,
-      status,
-    } = input;
-    // ledgerCode intentionally not destructured from input — it's always
-    // server-generated, never accepted from the frontend
 
-    const accountClass = await prisma.accountClass.findUnique({ where: { id: Number(accountClassId) } });
-    if (!accountClass || accountClass.accountGroupId !== Number(accountGroupId)) {
-      const err: any = new Error("Selected Account Class does not belong to the selected Account Group");
-      err.code = "MISMATCHED_GROUP_CLASS";
-      throw err;
-    }
+/** Ledgers deleted before names were archived still hold their name; free it for reuse. */
+const releaseDeletedName = async (
+  tx: Prisma.TransactionClient,
+  ledgerName: string,
+  accountClassId: number,
+) => {
+  const deleted = await tx.ledger.findFirst({
+    where: { ledgerName, accountClassId, deletedAt: { not: null } },
+    select: { id: true },
+  });
+  if (!deleted) return;
+  await tx.ledger.update({
+    where: { id: deleted.id },
+    data: { ledgerName: archivedName(ledgerName, deleted.id) },
+  });
+};
+
+export const ledgerService = {
+  createLedger: async (input: LedgerInput, userId: number) => {
+    await validateReferences(input, userId);
 
     return prisma.$transaction(async (tx) => {
-      const ledgerCode = await generateLedgerCode(tx);
-
+      await releaseDeletedName(tx, input.ledgerName, input.accountClassId);
       return tx.ledger.create({
         data: {
-          ledgerName: ledgerName.trim(),
-          ledgerCode,
-          accountClassId: Number(accountClassId),
-          accountGroupId: Number(accountGroupId),
-          balanceType,
-          openingBalance: openingBalance ?? 0,
-          currencyId: currencyId ? Number(currencyId) : null,
-          organizationUnitId: organizationUnitId ? Number(organizationUnitId) : null,
-          gstApplicable: gstApplicable ?? false,
-          status: status ?? "active",
-          createdBy: userId ?? null,
-          updatedBy: userId ?? null,
+          ledgerName: input.ledgerName,
+          ledgerCode: await generateLedgerCode(tx),
+          accountClassId: input.accountClassId,
+          accountGroupId: input.accountGroupId,
+          balanceType: input.balanceType,
+          openingBalance: input.openingBalance ?? 0,
+          currencyId: input.currencyId ?? null,
+          organizationUnitId: input.organizationUnitId ?? null,
+          gstApplicable: input.gstApplicable ?? false,
+          status: input.status ?? 'active',
+          createdBy: userId,
+          updatedBy: userId,
         },
-        include: {
-          accountClass: { select: { id: true, className: true } },
-          accountGroup: { select: { id: true, rootGroupName: true } },
-          currency: { select: { id: true, currencyCode: true, symbol: true } },
-          organizationUnit: { select: { id: true, organizationUnit: true } },
-        },
+        include: detailInclude,
       });
     });
   },
-// Function to get all ledgers
-  getLedgers: async () => {
-    return await prisma.ledger.findMany({
-      include: {
-        accountClass: { select: { id: true, className: true } },
-        accountGroup: { select: { id: true, rootGroupName: true } },
-        currency: { select: { id: true, currencyCode: true, symbol: true } },
-      },
-      orderBy: {
-        createdAt: "asc",
-      },
+
+  getLedgers: async (userId: number) =>
+    prisma.ledger.findMany({
+      where: await ledgerWhere(await getDataAccess(userId)),
+      include: listInclude,
+      orderBy: { createdAt: 'asc' },
+    }),
+
+  getLedgerById: async (id: number, userId: number) =>
+    prisma.ledger.findFirst({
+      where: { AND: [{ id }, await ledgerWhere(await getDataAccess(userId))] },
+      include: detailInclude,
+    }),
+
+  updateLedger: async (id: number, input: LedgerInput, userId: number) => {
+    const existing = await findAccessibleLedger(id, userId);
+    await validateReferences(input, userId);
+
+    return prisma.$transaction(async (tx) => {
+      await releaseDeletedName(tx, input.ledgerName, input.accountClassId);
+      return tx.ledger.update({
+        where: { id },
+        data: {
+          ledgerName: input.ledgerName,
+          accountClassId: input.accountClassId,
+          accountGroupId: input.accountGroupId,
+          balanceType: input.balanceType,
+          openingBalance: input.openingBalance ?? existing.openingBalance,
+          currencyId: input.currencyId ?? null,
+          organizationUnitId: input.organizationUnitId ?? null,
+          gstApplicable: input.gstApplicable ?? existing.gstApplicable,
+          status: input.status ?? existing.status,
+          updatedBy: userId,
+        },
+        include: detailInclude,
+      });
     });
   },
-// Function to get a ledger by ID
-  getLedgerById: async (id: number) => {
-    return await prisma.ledger.findUnique({
+
+  // Soft delete
+  deleteLedger: async (id: number, userId: number) => {
+    const ledger = await findAccessibleLedger(id, userId);
+    const subLedgers = await prisma.subLedger.count({ where: { ledgerId: id, deletedAt: null } });
+    if (subLedgers > 0) {
+      throw httpError(409, 'This ledger still has sub ledgers. Delete or move them first.');
+    }
+    return prisma.ledger.update({
       where: { id },
-      include: {
-        accountClass: { select: { id: true, className: true } },
-        accountGroup: { select: { id: true, rootGroupName: true } },
-        currency: { select: { id: true, currencyCode: true, symbol: true } },
-        organizationUnit: { select: { id: true, organizationUnit: true } },
+      data: {
+        ledgerName: archivedName(ledger.ledgerName, id),
+        deletedAt: new Date(),
+        deletedBy: userId,
+        status: 'inactive',
       },
     });
   },
-  // Function to update a ledger
-  updateLedger: async (id: number, input: any, userId?: number) => {
-  const {
-    ledgerName,
-    accountClassId,
-    accountGroupId,
-    balanceType,
-    openingBalance,
-    currencyId,
-    organizationUnitId,
-    gstApplicable,
-    status,
-  } = input;
-
-  const existing = await prisma.ledger.findUnique({ where: { id } });
-  if (!existing) {
-    const err: any = new Error("Ledger not found");
-    err.code = "NOT_FOUND";
-    throw err;
-  }
-
-  const accountClass = await prisma.accountClass.findUnique({ where: { id: Number(accountClassId) } });
-  if (!accountClass || accountClass.accountGroupId !== Number(accountGroupId)) {
-    const err: any = new Error("Selected Account Class does not belong to the selected Account Group");
-    err.code = "MISMATCHED_GROUP_CLASS";
-    throw err;
-  }
-
-  return prisma.ledger.update({
-    where: { id },
-    data: {
-      ledgerName: ledgerName.trim(),
-      accountClassId: Number(accountClassId),
-      accountGroupId: Number(accountGroupId),
-      balanceType,
-      openingBalance: openingBalance ?? existing.openingBalance,
-      currencyId: currencyId ? Number(currencyId) : null,
-      organizationUnitId: organizationUnitId ? Number(organizationUnitId) : null,
-      gstApplicable: gstApplicable ?? existing.gstApplicable,
-      status: status ?? existing.status,
-      updatedBy: userId ?? null,
-    },
-    // MUST match createLedger's include shape — the frontend's mapToLedger()
-    // depends on accountClass/accountGroup being nested objects, not just
-    // the flat accountClassId/accountGroupId scalar columns.
-    include: {
-      accountClass: { select: { id: true, className: true } },
-      accountGroup: { select: { id: true, rootGroupName: true } },
-      currency: { select: { id: true, currencyCode: true, symbol: true } },
-      organizationUnit: { select: { id: true, organizationUnit: true } },
-    },
-  });
-},
-  // Function to delete a ledger (soft delete)
-  deleteLedger: async (id: number, userId?: number) => {
-  const existing = await prisma.ledger.findUnique({ where: { id } });
-  if (!existing) {
-    const err: any = new Error("Ledger not found");
-    err.code = "NOT_FOUND";
-    throw err;
-  }
-  return prisma.ledger.update({
-    where: { id },
-      data: {
-        deletedAt: new Date(),
-        deletedBy: userId ?? null,
-        status: "inactive",
-      },
-  });
-},
 };

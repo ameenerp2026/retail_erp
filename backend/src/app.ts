@@ -1,5 +1,9 @@
 import express from "express";
 import cors from "cors";
+import helmet from "helmet";
+import prisma from "./config/prisma.js";
+import { getCorsOrigins, getTrustedProxyHops, isProduction } from "./config/env.js";
+import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 
 import authRoutes from './routes/auth/auth.routes.js'
 import organizationRoutes from './routes/admin/organization/organization.routes.js'
@@ -24,16 +28,35 @@ import rolesRoutes from "./routes/admin/securities/roles.routes.js";
 import usersRoutes from "./routes/admin/securities/users.routes.js";
 import uomRoutes from "./routes/Inventory/productSetup/uom.routes.js"
 import taxConfig from "./routes/Inventory/productSetup/taxConfig.routes.js"
-//import securityRoutes from "./routes/admin/securities/security.routes.js";
+import productHierarchyRoutes from "./routes/Inventory/productSetup/productHierarchies.routes.js"
+import productAttributeRoutes from "./routes/Inventory/productSetup/productAttribute.routes.js"
+
 const app = express();
 
-app.use(cors());
-app.use(express.json());
+const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+const corsOrigins: (string | RegExp)[] = getCorsOrigins();
+if (!isProduction) corsOrigins.push(LOCAL_ORIGIN);
+
+app.set("trust proxy", getTrustedProxyHops());
+app.use(helmet());
+app.use(cors({ origin: corsOrigins }));
+app.use(express.json({ limit: "1mb" }));
 
 app.get("/", (req, res) => {
   res.json({
     message: "ERP backend running",
   });
+});
+
+// For load balancers and uptime checks
+app.get("/health", async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ status: "ok" });
+  } catch (error) {
+    console.error("Health check failed:", error);
+    res.status(503).json({ status: "database unavailable" });
+  }
 });
 
 app.use('/api/auth',authRoutes) 
@@ -60,5 +83,10 @@ app.use('/api/utilities/e-way-bill', eWayBillRoutes);
 app.use('/api/productSetup/uom',uomRoutes)
 app.use('/api/productSetup/tax-config', taxConfig)
 
+app.use("/api/productSetup/product-hierarchy", productHierarchyRoutes)
+app.use("/api/productSetup/product-attribute", productAttributeRoutes)
+
+app.use(notFoundHandler);
+app.use(errorHandler);
 
 export default app;

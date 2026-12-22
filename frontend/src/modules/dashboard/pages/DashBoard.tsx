@@ -1,13 +1,12 @@
 //import AdminDashboard from '../DashboardRouter/AdminDashboard';
-import TenantAdminDashBoard from './DashboardRouter/TenantAdminDashBoard'
+import { lazy } from 'react'
+
+// The figures on this dashboard are sample data: there is no dashboard API yet
+const TenantAdminDashBoard = lazy(() => import('./DashboardRouter/TenantAdminDashBoard'))
 
 function DashBoard() {
 
-return(
-  <>
- < TenantAdminDashBoard/>
-  </>
-)
+  return <TenantAdminDashBoard />
 
 
   ///Don't delete future use

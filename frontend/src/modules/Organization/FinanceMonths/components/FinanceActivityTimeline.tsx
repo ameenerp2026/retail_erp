@@ -17,6 +17,7 @@ export default function FinanceActivityTimeline({ items }: Props) {
 
       {/* Timeline Items */}
       <div className="px-4 py-4">
+        {items.length === 0 && <p className="text-xs text-slate-500">No activity yet.</p>}
         {items.map((item, idx) => (
           <div key={item.id} className="flex gap-3">
             <div className="flex flex-col items-center">

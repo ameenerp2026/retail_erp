@@ -22,6 +22,13 @@ export type FinancePeriod = {
   endDate: string
   financeStatus: string
   accountingYearId?: string | number
+  accountingYear?: { id: number; yearName: string }
+  auditLogs?: {
+    id: number
+    action: string
+    createdAt: string
+    performedBy: { name: string }
+  }[]
   updatedAt?: string
   lastModified?: string
   transactions?: number

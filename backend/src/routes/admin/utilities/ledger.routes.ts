@@ -11,6 +11,7 @@ import type {
 import prisma from '../../../config/prisma.js'
 import { authMiddleware } from '../../../middleware/auth.middleware.js'
 import { authorize } from '../../../middleware/authorize.js'
+import { getDataAccess, unitWhere } from '../../../utils/admin/securities/dataAccess.js'
 import { ledgerService } from '../../../services/admin/finance/Ledger.service.js'
 
 const router = Router()
@@ -41,7 +42,6 @@ const EXPECTED_HEADERS = [
 // always skip row 3 their only row silently vanishes. So we only treat row 3
 // as "the sample" if it still matches those exact original values.
 const SAMPLE_ROW_VALUES = ['Cash Account', 'Current Assets', 'Cash', 'Debit', 10000, 'Main Unit', 'No']
-const HEADER_ROW = 2
 const FIRST_POSSIBLE_DATA_ROW = 3
 
 function isUntouchedSampleRow(sheet: ExcelJS.Worksheet, colIndex: Record<string, number>): boolean {
@@ -88,12 +88,13 @@ type RowPlan = {
   } | null
 }
 
-async function loadLookups(): Promise<Lookups> {
+async function loadLookups(userId: number): Promise<Lookups> {
+  const access = await getDataAccess(userId)
   const [accountGroups, accountClasses, orgUnits, existingLedgers] = await Promise.all([
-    prisma.accountGroup.findMany({ select: { id: true, rootGroupName: true } }),
-    prisma.accountClass.findMany({ select: { id: true, className: true, accountGroupId: true } }),
-    prisma.organizationUnit.findMany({ select: { id: true, organizationUnit: true } }),
-    prisma.ledger.findMany({ select: { ledgerName: true, accountClassId: true } }),
+    prisma.accountGroup.findMany({ where: { status: 'active' }, select: { id: true, rootGroupName: true } }),
+    prisma.accountClass.findMany({ where: { deletedAt: null }, select: { id: true, className: true, accountGroupId: true } }),
+    prisma.organizationUnit.findMany({ where: unitWhere(access), select: { id: true, organizationUnit: true } }),
+    prisma.ledger.findMany({ where: { deletedAt: null }, select: { ledgerName: true, accountClassId: true } }),
   ])
 
   const groupByName = new Map<string, AccountGroupLookup>(
@@ -222,6 +223,9 @@ function buildRowPlan(
     if (Number.isNaN(n)) {
       fieldIssues.openingBalance = 'Opening Balance is not a number — defaulted to 0'
       hasWarning = true
+    } else if (n < 0) {
+      fieldIssues.openingBalance = 'Opening Balance cannot be negative'
+      hasError = true
     } else {
       openingBalance = n
     }
@@ -333,7 +337,7 @@ function toCreateLedgerInput(plan: RowPlan) {
     openingBalance: plan.openingBalance,
     organizationUnitId: plan.resolved!.organizationUnitId,
     gstApplicable: plan.resolved!.gstApplicable,
-    status: 'active',
+    status: 'active' as const,
   }
 }
 
@@ -358,7 +362,7 @@ router.post('/import/preview', upload.single('file'), async (req: Request, res: 
 
   let plans: RowPlan[]
   try {
-    const lookups = await loadLookups()
+    const lookups = await loadLookups(req.user!.id)
     plans = await loadFileAndBuildPlans(req.file.buffer, lookups)
   } catch (err) {
     return handleParseError(err, res)
@@ -397,7 +401,7 @@ router.post('/import', upload.single('file'), async (req: Request, res: Response
 
   let plans: RowPlan[]
   try {
-    const lookups = await loadLookups()
+    const lookups = await loadLookups(req.user!.id)
     plans = await loadFileAndBuildPlans(req.file.buffer, lookups)
   } catch (err) {
     return handleParseError(err, res)
@@ -412,7 +416,7 @@ router.post('/import', upload.single('file'), async (req: Request, res: Response
     }))
 
   const toCreate = plans.filter((p) => p.status !== 'error' && p.resolved)
-  const userId = (req as any).user?.id
+  const userId = req.user!.id
 
   let importedCount = 0
   for (const plan of toCreate) {

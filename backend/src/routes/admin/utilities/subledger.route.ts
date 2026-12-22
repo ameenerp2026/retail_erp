@@ -10,6 +10,7 @@ import type {
 } from '../../../types/Subledgerimport.types.js'
 import prisma from '../../../config/prisma.js'
 import { authMiddleware } from '../../../middleware/auth.middleware.js'
+import { getDataAccess, ledgerWhere } from '../../../utils/admin/securities/dataAccess.js'
 import { authorize } from '../../../middleware/authorize.js'
 import { subLedgerService } from '../../../services/admin/finance/SubLedger.service.js'
 
@@ -78,11 +79,12 @@ type RowPlan = {
   } | null
 }
 
-async function loadLookups(): Promise<Lookups> {
+async function loadLookups(userId: number): Promise<Lookups> {
+  const accessibleLedgers = await ledgerWhere(await getDataAccess(userId))
   const [ledgers, subLedgerTypes, existingSubLedgers] = await Promise.all([
-    prisma.ledger.findMany({ select: { id: true, ledgerName: true } }),
+    prisma.ledger.findMany({ where: accessibleLedgers, select: { id: true, ledgerName: true } }),
     prisma.subLedgerType.findMany({ select: { id: true, typeName: true } }),
-    prisma.subLedger.findMany({ select: { subLedgerName: true, ledgerId: true } }),
+    prisma.subLedger.findMany({ where: { deletedAt: null, ledger: { is: accessibleLedgers } }, select: { subLedgerName: true, ledgerId: true } }),
   ])
 
   const ledgerByName = new Map<string, LedgerLookup>(
@@ -202,6 +204,9 @@ function buildRowPlan(
     if (Number.isNaN(n)) {
       fieldIssues.openingBalance = 'Opening Balance is not a number — defaulted to 0'
       hasWarning = true
+    } else if (n < 0) {
+      fieldIssues.openingBalance = 'Opening Balance cannot be negative'
+      hasError = true
     } else {
       openingBalance = n
     }
@@ -214,6 +219,9 @@ function buildRowPlan(
     if (Number.isNaN(n)) {
       fieldIssues.creditLimit = 'Credit Limit is not a number — defaulted to no limit'
       hasWarning = true
+    } else if (n < 0) {
+      fieldIssues.creditLimit = 'Credit Limit cannot be negative'
+      hasError = true
     } else {
       creditLimit = n
     }
@@ -316,7 +324,7 @@ function toCreateSubLedgerInput(plan: RowPlan) {
     type: plan.typeDisplay,
     balanceType: plan.resolved!.balanceType,
     openingBalance: plan.openingBalance,
-    creditLimit: plan.resolved!.creditLimit,
+    creditLimit: plan.resolved!.creditLimit ?? undefined,
     status: plan.resolved!.recordStatus,
   }
 }
@@ -340,7 +348,7 @@ router.post('/import/preview', authorize('SUB_LEDGER_VIEW'), upload.single('file
 
   let plans: RowPlan[]
   try {
-    const lookups = await loadLookups()
+    const lookups = await loadLookups(req.user!.id)
     plans = await loadFileAndBuildPlans(req.file.buffer, lookups)
   } catch (err) {
     return handleParseError(err, res)
@@ -379,7 +387,7 @@ router.post('/import', authorize('SUB_LEDGER_CREATE'), upload.single('file'), as
 
   let plans: RowPlan[]
   try {
-    const lookups = await loadLookups()
+    const lookups = await loadLookups(req.user!.id)
     plans = await loadFileAndBuildPlans(req.file.buffer, lookups)
   } catch (err) {
     return handleParseError(err, res)
@@ -394,7 +402,7 @@ router.post('/import', authorize('SUB_LEDGER_CREATE'), upload.single('file'), as
     }))
 
   const toCreate = plans.filter((p) => p.status !== 'error' && p.resolved)
-  const userId = (req as any).user?.id
+  const userId = req.user!.id
 
   let importedCount = 0
   for (const plan of toCreate) {

@@ -1,18 +1,18 @@
-import type { DataImportInfo, EInvoiceInfo, EWayBillInfo } from '@/types/utilities'
+import type { ImportTypeOption } from '@/types/utilities'
 import type { LedgerImportPreview, LedgerImportResult } from '@/types/Ledgerimport'
-import type { EInvoiceFormOptions, CreateEInvoicePayload } from '@/types/Einvoice'
-import {
-  MOCK_DATA_IMPORT,
-  MOCK_E_INVOICE,
-  MOCK_E_WAY_BILL,
-} from '@/mocks/utilities.mock'
+import type {
+  CreateEInvoicePayload,
+  EInvoiceCreateResult,
+  EInvoiceFormOptions,
+} from '@/types/Einvoice'
+import type {
+  CreateEWayBillPayload,
+  EWayBillCreateResult,
+  EWayBillFormOptions,
+} from '@/types/EwayBill'
 import apiClient from '@/services/apiClient'
-import { fromMockOrApi } from '@/services/dataSource'
-import { CreateEWayBillPayload, EWayBillFormOptions,EWayBillCreateResult} from '@/types/EwayBill'
 
 const API_BASE = '/api/utilities'
-
-type BackendDataImportInfo = Pick<DataImportInfo, 'importTypes'>
 
 // Shape every response from the controller/service-pattern routes
 // (einvoice.controller.ts and friends) comes wrapped in.
@@ -23,10 +23,7 @@ const DEFAULT_XLSX_CONTENT_TYPE =
 
 export const utilitiesService = {
   getDataImport: () =>
-    apiClient.get<BackendDataImportInfo>(`${API_BASE}/data-import`).then((res) => ({
-      ...MOCK_DATA_IMPORT,
-      importTypes: res.data.importTypes,
-    })),
+    apiClient.get<{ importTypes: ImportTypeOption[] }>(`${API_BASE}/data-import`).then((res) => res.data),
 
   downloadTemplate: async (templateUrl: string, fileName: string) => {
     const response = await apiClient.get(templateUrl, {
@@ -66,11 +63,6 @@ export const utilitiesService = {
       .then((res) => res.data)
   },
 
-  getEInvoice: () =>
-    fromMockOrApi(MOCK_E_INVOICE, () =>
-      apiClient.get<EInvoiceInfo>(`${API_BASE}/e-invoice`).then((res) => res.data)
-    ),
-
   // Dropdown data for the E-Invoice creation form. The controller wraps its
   // response as { success, data }, so unwrap .data.data here — callers get
   // back the plain EInvoiceFormOptions object, not the envelope.
@@ -79,21 +71,16 @@ export const utilitiesService = {
       .get<ApiEnvelope<EInvoiceFormOptions>>(`${API_BASE}/e-invoice/form-options`)
       .then((res) => res.data.data),
 
-  // Creates the invoice locally (no IRP/GSP call). Same unwrapping as above
+  // Saves a draft (no IRP/GSP call). Same unwrapping as above
   // — the controller responds with { success, message, data }.
   createEInvoice: (payload: CreateEInvoicePayload) =>
     apiClient
-      .post<ApiEnvelope<{ documentNumber: string; [key: string]: unknown }>>(
+      .post<ApiEnvelope<EInvoiceCreateResult>>(
         `${API_BASE}/e-invoice`,
         payload
       )
       .then((res) => res.data.data),
 
-   getEWayBill: () =>
-    fromMockOrApi(MOCK_E_WAY_BILL, () =>
-      apiClient.get<EWayBillInfo>(`${API_BASE}/e-way-bill`).then((res) => res.data)
-    ),
- 
   // Dropdown + reference data (transport modes, validity rules, compliance
   // notice, seller GSTINs, HSN codes) for the actual E-Way Bill creation
   // form. Hits GET /api/utilities/e-way-bill/form-options.
@@ -102,7 +89,7 @@ export const utilitiesService = {
       .get<ApiEnvelope<EWayBillFormOptions>>(`${API_BASE}/e-way-bill/form-options`)
       .then((res) => res.data.data),
  
-  // Creates the e-way bill locally (no government EWB system call). Hits
+  // Saves a draft (no government EWB system call). Hits
   // POST /api/utilities/e-way-bill.
   createEWayBill: (payload: CreateEWayBillPayload) =>
     apiClient

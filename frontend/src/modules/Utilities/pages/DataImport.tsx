@@ -1,11 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronDown, Download, FileSpreadsheet, Loader2, Search, Upload } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
+import { getApiErrorMessage } from '@/utils/apiError'
 import { utilitiesService } from '@/services/utilitiesService'
 import type { ImportTypeOption } from '@/types/utilities'
 import type { ImportColumn } from '@/types/Importpreview'
 import ImportPreviewScreen from '../components/DataImport/ImportPreviewScreen'
 import type { LedgerImportPreview, LedgerImportResult } from '@/types/Ledgerimport'
+
+const STEPS = [
+  {
+    title: 'Download Template',
+    description: 'Download the Excel template of the record type you want to import.',
+  },
+  {
+    title: 'Fill the Excel File',
+    description: 'Enter one record per row. Do not change the column headings.',
+  },
+  {
+    title: 'Upload File',
+    description: 'Upload the completed .xlsx file, check the preview, then confirm the import.',
+  },
+]
 
 type Stage = 'idle' | 'validating' | 'preview' | 'importing' | 'result'
 
@@ -118,8 +134,10 @@ export default function DataImportPage() {
       const previewResult = await utilitiesService.previewData(file, activeType.previewUrl)
       setPreview(previewResult)
       setStage('preview')
-    } catch {
-      setError('Could not validate the file. Check the format and try again.')
+    } catch (cause) {
+      setError(
+        getApiErrorMessage(cause, 'Could not validate the file. Check the format and try again.'),
+      )
       setStage('idle')
       setPendingFile(null)
     } finally {
@@ -137,8 +155,8 @@ export default function DataImportPage() {
       const importResult = await utilitiesService.importData(pendingFile, activeType.importUrl)
       setResult(importResult)
       setStage('result')
-    } catch {
-      setError('Import failed partway through. Please try again.')
+    } catch (cause) {
+      setError(getApiErrorMessage(cause, 'The import failed. Check your records before you try again.'))
       setStage('preview')
     }
   }
@@ -160,7 +178,7 @@ export default function DataImportPage() {
       <div className="page-header">
         <div>
           <h1 className="page-title">Data Import</h1>
-          <p className="page-subtitle">Import master data via CSV with validation and error reporting</p>
+          <p className="page-subtitle">Import master data from Excel with validation and error reporting</p>
         </div>
       </div>
 
@@ -221,7 +239,7 @@ export default function DataImportPage() {
                   {result.skipped.map((row, i) => (
                     <tr key={i} className="border-b border-slate-100 last:border-0">
                       <td className="px-4 py-2 text-slate-400">{row.row ?? '—'}</td>
-                      <td className="px-4 py-2 text-slate-700">{row.ledgerName}</td>
+                      <td className="px-4 py-2 text-slate-700">{row.ledgerName ?? row.subLedgerName}</td>
                       <td className="px-4 py-2 text-red-600">{row.errors.join('; ')}</td>
                     </tr>
                   ))}
@@ -262,7 +280,7 @@ export default function DataImportPage() {
                       type="text"
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
-                      placeholder={data.searchPlaceholder}
+                      placeholder="Search import type"
                       className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50 pr-3 pl-8 text-xs text-slate-700 outline-none placeholder:text-slate-400 focus:border-[#043793]/40"
                     />
                   </div>
@@ -318,22 +336,22 @@ export default function DataImportPage() {
           )}
 
           <div className="mb-5">
-            <h2 className="section-title mb-1">{data.howToTitle}</h2>
-            <p className="mb-4 text-xs text-slate-400">{data.howToSubtitle}</p>
+            <h2 className="section-title mb-1">How to Use the Template</h2>
+            <p className="mb-4 text-xs text-slate-400">Follow these steps to import master data</p>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              {data.steps.map((step) => (
-                <div key={step.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+              {STEPS.map((step, index) => (
+                <div key={step.title} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
                   <span className="mb-3 inline-block rounded-full bg-blue-50 px-2.5 py-0.5 text-[10px] font-semibold text-[#043793]">
-                    {step.step}
+                    Step {index + 1}
                   </span>
                   <div className="mb-3 flex h-16 items-center justify-center rounded-xl bg-slate-50">
-                    {step.id === '1' && <FileSpreadsheet size={28} className="text-[#043793]" />}
-                    {step.id === '2' && (
+                    {index === 0 && <FileSpreadsheet size={28} className="text-[#043793]" />}
+                    {index === 1 && (
                       <div className="w-24 rounded border border-slate-200 bg-white p-1.5 text-[8px] text-slate-400">
                         <div className="mb-1 grid grid-cols-3 gap-0.5 font-semibold text-[#043793]">
                           <span>Name</span>
-                          <span>Mobile</span>
-                          <span>Email</span>
+                          <span>Type</span>
+                          <span>Balance</span>
                         </div>
                         <div className="grid grid-cols-3 gap-0.5">
                           <span>—</span>
@@ -342,7 +360,7 @@ export default function DataImportPage() {
                         </div>
                       </div>
                     )}
-                    {step.id === '3' && <Upload size={28} className="text-[#043793]" />}
+                    {index === 2 && <Upload size={28} className="text-[#043793]" />}
                   </div>
                   <p className="text-sm font-semibold text-[#043793]">{step.title}</p>
                   <p className="mt-1 text-xs leading-relaxed text-slate-400">{step.description}</p>
@@ -357,8 +375,8 @@ export default function DataImportPage() {
               <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-[#043793]">
                 <Upload size={22} />
               </div>
-              <p className="text-sm font-semibold text-[#043793]">{data.uploadTitle}</p>
-              <p className="mt-1 text-xs text-slate-400">{data.uploadHint}</p>
+              <p className="text-sm font-semibold text-[#043793]">Choose your file</p>
+              <p className="mt-1 text-xs text-slate-400">Excel (.xlsx), up to 5 MB</p>
               <input
                 ref={fileInputRef}
                 type="file"

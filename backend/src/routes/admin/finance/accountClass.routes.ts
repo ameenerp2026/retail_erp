@@ -28,7 +28,7 @@ router.post(
 router.get("/account-groups/active",
     authorize("ACCOUNT_CLASS_VIEW"),
     accountClassController.getActiveAccountGroupsHandler);
-router.put("/:id", authorize("ACCOUNT_CLASS_UPDATE"), accountClassController.updateAccountClassHandler);
+router.put("/:id", authorize("ACCOUNT_CLASS_EDIT"), accountClassController.updateAccountClassHandler);
 router.delete("/:id", authorize("ACCOUNT_CLASS_DELETE"), accountClassController.deleteAccountClassHandler);
 router.get("/by-group/:accountGroupId", authorize("ACCOUNT_CLASS_VIEW"), accountClassController.getAccountClassesByGroupHandler);
 

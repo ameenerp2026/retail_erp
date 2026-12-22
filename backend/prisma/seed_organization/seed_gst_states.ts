@@ -1,14 +1,10 @@
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
-
-// ⚠️ Set this to a real admin/system user id before running.
-const ADMIN_USER_ID = 1;
+import type { PrismaClient } from "@prisma/client";
 
 /**
  * Official GST State/UT codes as per CBIC.
  * code    -> 2-digit GST state code (display/ordering)
  * isoCode -> short state code, matches BusinessLocation.state
+ *            (the codes of the country-state-city package used by the forms)
  * name    -> full state name, matches GSTIN.state
  *
  * igstEnabled / cgstSgstEnabled default to true (schema default) — adjust
@@ -26,7 +22,7 @@ const GST_STATES: {
   { code: "02", isoCode: "HP", name: "Himachal Pradesh" },
   { code: "03", isoCode: "PB", name: "Punjab" },
   { code: "04", isoCode: "CH", name: "Chandigarh" },
-  { code: "05", isoCode: "UK", name: "Uttarakhand" },
+  { code: "05", isoCode: "UT", name: "Uttarakhand" },
   { code: "06", isoCode: "HR", name: "Haryana" },
   { code: "07", isoCode: "DL", name: "Delhi" },
   { code: "08", isoCode: "RJ", name: "Rajasthan" },
@@ -42,11 +38,11 @@ const GST_STATES: {
   { code: "18", isoCode: "AS", name: "Assam" },
   { code: "19", isoCode: "WB", name: "West Bengal" },
   { code: "20", isoCode: "JH", name: "Jharkhand" },
-  { code: "21", isoCode: "OD", name: "Odisha" },
-  { code: "22", isoCode: "CG", name: "Chhattisgarh" },
+  { code: "21", isoCode: "OR", name: "Odisha" },
+  { code: "22", isoCode: "CT", name: "Chhattisgarh" },
   { code: "23", isoCode: "MP", name: "Madhya Pradesh" },
   { code: "24", isoCode: "GJ", name: "Gujarat" },
-  { code: "26", isoCode: "DN", name: "Dadra and Nagar Haveli and Daman and Diu" },
+  { code: "26", isoCode: "DH", name: "Dadra and Nagar Haveli and Daman and Diu" },
   { code: "27", isoCode: "MH", name: "Maharashtra" },
   { code: "29", isoCode: "KA", name: "Karnataka" },
   { code: "30", isoCode: "GA", name: "Goa" },
@@ -55,13 +51,17 @@ const GST_STATES: {
   { code: "33", isoCode: "TN", name: "Tamil Nadu" },
   { code: "34", isoCode: "PY", name: "Puducherry" },
   { code: "35", isoCode: "AN", name: "Andaman and Nicobar Islands" },
-  { code: "36", isoCode: "TS", name: "Telangana" },
+  { code: "36", isoCode: "TG", name: "Telangana" },
   { code: "37", isoCode: "AP", name: "Andhra Pradesh" },
   { code: "38", isoCode: "LA", name: "Ladakh" },
   { code: "97", isoCode: "OT", name: "Other Territory" },
 ];
 
-async function main() {
+/** Run with: npm run seed -- gstStates */
+export async function seedGstStates(prisma: PrismaClient): Promise<void> {
+  const admin = await prisma.user.findFirst({ orderBy: { id: "asc" }, select: { id: true } });
+  if (!admin) throw new Error("Create the first administrator before the GST states.");
+
   console.log(`Seeding ${GST_STATES.length} GST states...`);
 
   for (const state of GST_STATES) {
@@ -78,19 +78,10 @@ async function main() {
         igstEnabled: true,
         cgstSgstEnabled: true,
         hasSEZ: false,
-        createdById: ADMIN_USER_ID,
+        createdById: admin.id,
       },
     });
   }
 
   console.log("✅ GST states seeded.");
 }
-
-main()
-  .catch((e) => {
-    console.error(e);
-    process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });

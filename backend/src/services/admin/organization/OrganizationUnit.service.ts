@@ -1,8 +1,12 @@
 import prisma from "../../../config/prisma.js";
+import type { OrganizationUnitInput } from "../../../validations/admin/organizationUnit.validation.js";
+import { assertGroupAccess, getDataAccess } from "../../../utils/admin/securities/dataAccess.js";
 import { getUserScopes } from "../../../utils/admin/securities/scope.helper.js";
 import { hasGlobalScope } from "../../../utils/admin/securities/scope.utils.js";
 
-export const createOrganizationUnit = async (data: any) => {
+export const createOrganizationUnit = async (data: OrganizationUnitInput, userId: number) => {
+  assertGroupAccess(await getDataAccess(userId), Number(data.group));
+
   return prisma.organizationUnit.create({
     data: {
       organizationUnit: data.name,
@@ -114,8 +118,19 @@ export const deleteOrganizationUnit = async (id: number) => {
 
 export const updateOrganizationUnit = async (
   id: number,
-  data: any
+  data: OrganizationUnitInput,
+  userId: number
 ) => {
+  // The unit itself is checked by requireScope; this stops it being moved to
+  // a group the user cannot access.
+  const current = await prisma.organizationUnit.findUniqueOrThrow({
+    where: { id },
+    select: { organizationGroupId: true },
+  });
+  if (current.organizationGroupId !== Number(data.group)) {
+    assertGroupAccess(await getDataAccess(userId), Number(data.group));
+  }
+
   return prisma.organizationUnit.update({
     where: {
       id,

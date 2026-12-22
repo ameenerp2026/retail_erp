@@ -1,5 +1,3 @@
-import jsPDF from 'jspdf'
-
 export interface PdfField {
   label: string
   value: string
@@ -33,7 +31,9 @@ const PAGE_RIGHT = 547
 const COL_GAP = 260
 const LINE_HEIGHT = 13
 
-export function generateDocumentPdf(spec: PdfDocumentSpec) {
+// The PDF library is large, so it is downloaded when first needed
+export async function generateDocumentPdf(spec: PdfDocumentSpec) {
+  const { default: jsPDF } = await import('jspdf')
   const doc = new jsPDF({ unit: 'pt', format: 'a4' })
   let y = 56
 

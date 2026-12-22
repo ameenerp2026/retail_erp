@@ -2,8 +2,10 @@ import { Request, Response } from "express";
 import { uomService,gstUqcService } from "../../../services/inventory/productSetup/uom.services.js";
 import { AuthRequest } from "../../../middleware/auth.middleware.js";
 import { audit } from "../../../utils/admin/securities/audit.utils.js";
+import { toAppError } from "../../../utils/apiError.js";
 
-const handleError = (error: any, res: Response) => {
+const handleError = (cause: unknown, res: Response) => {
+  const error = toAppError(cause);
   if (error.code === "P2002") {
     return res.status(409).json({ message: "UOM short name or name already exists" });
   }
@@ -72,7 +74,7 @@ export const createUOMS = async (req: Request, res: Response) => {
 
     const data = await uomService.create(
       { name, shortName, gstUqcId, decimalPlaces, status },
-      (req as any).user.id,
+      req.user!.id,
     );
 
     await audit(
@@ -107,7 +109,7 @@ export const updateUOM = async (req: Request, res: Response) => {
       return res.status(400).json({ message: "Status must be ACTIVE or INACTIVE" });
     }
 
-    const data = await uomService.update(id, status, (req as any).user.id);
+    const data = await uomService.update(id, status, req.user!.id);
 
     await audit(
       req as AuthRequest,

@@ -1,90 +1,38 @@
-import { Request, Response } from "express";
+import type { Request, Response } from "express";
+import {
+  createAccountingYear,
+  getAccountingYear,
+  getAccountingYearById,
+} from "../../../services/admin/organization/AccountingYear.service.js";
+import { parseId, parseInput, sendError } from "../../../utils/apiError.js";
+import { accountingYearSchema } from "../../../validations/admin/accountingYear.validation.js";
 
-import {createAccountingYear,getAccountingYear,getAccountingYearById} from '../../../services/admin/organization/AccountingYear.service.js'
-import { AuthRequest } from "../../../middleware/auth.middleware.js";
-
-
-export const createAccountingYearController = async (
-  req: AuthRequest,
-  res: Response
-) => {
+export const createAccountingYearController = async (req: Request, res: Response) => {
   try {
-    if (!req.user) {
-      res.status(401).json({
-        message: "Authentication required",
-      });
-      return;
-    }
-
-    const result = await createAccountingYear(
-      req.body,
-      req.user.id
-    );
-
-    res.status(201).json({
-      message: "Accounting Year created successfully",
-      data: result,
-    });
+    const input = parseInput(accountingYearSchema, req.body);
+    const data = await createAccountingYear(input, req.user!.id);
+    return res.status(201).json({ message: "Accounting Year created successfully", data });
   } catch (error) {
-    console.error(error);
-
-    res.status(500).json({
-      message: "Failed to create Accounting Year",
-      error: error instanceof Error ? error.message : error,
-    });
+    return sendError(res, error);
   }
 };
-export const getAccountingYearController = async (
-  req: Request,
-  res: Response
-) => {
-   try {
-     const years = await getAccountingYear();
 
-  if (!years) {
-      return res.status(404).json({
-        message: "Accounting year not found",
-      });
-    }
-
-    return res.status(200).json({
-      message: "Accounting year  fetched successfully",
-      data: years,
-    });
-  }
-   catch (error: any) {
-    return res.status(500).json({
-      message: "Failed to fetch Accounting year ",
-      error: error.message,
-    });
-  }
-   
-}
-
-export const getAccountingYearByIdController = async (
-  req: Request,
-  res: Response
-) => {
+export const getAccountingYearController = async (req: Request, res: Response) => {
   try {
-    
-    const id = Number(req.params.id);
+    const data = await getAccountingYear(req.user!.id);
+    return res.status(200).json({ message: "Accounting years fetched successfully", data });
+  } catch (error) {
+    return sendError(res, error);
+  }
+};
 
-    const result = await getAccountingYearById(id);
-
-    if (!result) {
-      return res.status(404).json({
-        message: "Accounting Year not found",
-      });
-    }
-
-    return res.status(200).json({
-      message: "Accounting Year fetched successfully",
-      data: result,
-    });
-  } catch (error: any) {
-    return res.status(500).json({
-      message: "Failed to fetch Accounting Year",
-      error: error.message,
-    });
+export const getAccountingYearByIdController = async (req: Request, res: Response) => {
+  try {
+    const id = parseId(req.params.id, "accounting year id");
+    const data = await getAccountingYearById(id, req.user!.id);
+    if (!data) return res.status(404).json({ message: "Accounting Year not found" });
+    return res.status(200).json({ message: "Accounting Year fetched successfully", data });
+  } catch (error) {
+    return sendError(res, error);
   }
 };

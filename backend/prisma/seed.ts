@@ -1,5 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { seedAccounting } from "./seeds/accounting.seed.js";
+import { seedFirstAdmin } from "./seeds/firstAdmin.seed.js";
+import { seedGstStates } from "./seed_organization/seed_gst_states.js";
 import { seedAdminUser } from "./seeds/adminUser.seed.js";
 import { seedPermissions } from "./seeds/permissions.seed.js";
 import { seedRoles } from "./seeds/roles.seed.js";
@@ -9,11 +11,13 @@ import { seedTaxConfigs  } from "./seeds/inventory/productSetup/configTax.seed.j
 const prisma = new PrismaClient();
 
 const seeds = [
+  { name: "firstAdmin", run: seedFirstAdmin },
   { name: "accounting", run: seedAccounting },
   { name: "subLedgerTypes", run: seedSubLedgerTypes },
   { name: "permissions", run: seedPermissions },
   { name: "roles", run: seedRoles },
   { name: "adminUser", run: seedAdminUser },
+  { name: "gstStates", run: seedGstStates },
   { name: "taxConfigs", run: seedTaxConfigs  },
 ];
 
@@ -29,7 +33,6 @@ async function main(): Promise<void> {
         `Unknown seed "${requestedSeed}". Valid seed names: ${validNames}`,
       );
     }
-    await seed.run(prisma);
     await seed.run(prisma);
   } else {
     for (const seed of seeds) {

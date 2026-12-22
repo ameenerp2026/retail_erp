@@ -1,4 +1,4 @@
-import { useMemo, useState,useEffect } from 'react'
+import { useMemo, useState } from 'react'
 import {
   Building2,
   ChevronDown,
@@ -13,18 +13,19 @@ import {
 import { Modal } from '@/components/shared/Modal'
 import { FieldWrap, SelectInput, TextInput } from '../shared/formControls'
 import TabToolbar, { GhostButton, PrimaryButton } from '../shared/TabToolbar'
-import {
-  type HierarchyLevel,
-  type HierarchyNode,
-} from './hierarchy.mock'
-import type { HierarchyNode as ApiHierarchyNode } from '@/types/inventory/productSetup/productHierarchy.types'
+import type {
+  HierarchyLevel,
+  HierarchyNode as ApiHierarchyNode,
+} from '@/types/inventory/productSetup/productHierarchy.types'
 
 import {
   useCreateHierarchy,
   useMoveHierarchy,
   useProductHierarchyTree,
   useUpdateHierarchy,
-} from '../../../../hooks/useProductHierarchy'   // your hook file's path
+} from '@/hooks/useProductHierarchy'
+
+type HierarchyNode = Omit<ApiHierarchyNode, 'children'>
 
 type TreeNode = HierarchyNode & {
   children: TreeNode[]
@@ -449,18 +450,18 @@ export default function HierarchyTab() {
   const moveMutation = useMoveHierarchy()
 
   const [search, setSearch] = useState('')
-  const [expanded, setExpanded] = useState<Set<number>>(new Set())
-  const [expandedReady, setExpandedReady] = useState(false)
+  // null until the user opens or closes a node
+  const [toggled, setToggled] = useState<Set<number> | null>(null)
   const [nodeEditor, setNodeEditor] = useState<NodeEditorState | null>(null)
   const [moveOpen, setMoveOpen] = useState(false)
 
-  // Expand groups and departments once, when the data first arrives
-  useEffect(() => {
-    if (!expandedReady && nodes.length > 0) {
-      setExpanded(new Set(nodes.filter((n) => n.level !== 'SECTION').map((n) => n.id)))
-      setExpandedReady(true)
-    }
-  }, [nodes, expandedReady])
+  // Groups and departments start expanded
+  const expanded = useMemo(
+    () => toggled ?? new Set(nodes.filter((n) => n.level !== 'SECTION').map((n) => n.id)),
+    [toggled, nodes]
+  )
+  const setExpanded = (update: (previous: Set<number>) => Set<number>) =>
+    setToggled(update(expanded))
 
   const tree = useMemo(() => buildTree(nodes), [nodes])
 
@@ -627,4 +628,3 @@ export default function HierarchyTab() {
     </div>
   )
 }
-

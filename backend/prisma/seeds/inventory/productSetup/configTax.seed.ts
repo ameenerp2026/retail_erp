@@ -1,8 +1,9 @@
 import type { PrismaClient } from "@prisma/client";
-import { parseId, parseTaxConfigInput } from "../../../../src/utils/inventory/productSetup/taxConfig.validation.js";
+import { getAdminEmail } from "../../firstAdmin.seed.js";
+import { parseTaxConfigInput } from "../../../../src/utils/inventory/productSetup/taxConfig.validation.js";
 import { sampleTaxConfigs } from "../../data/Inventory/productSetup/taxConfig.seed.js";
 
-const ADMIN_EMAIL = "admin@streamys.in";
+const ADMIN_EMAIL = getAdminEmail();
 const EFFECTIVE_FROM = "2026-04-01";
 
 export async function seedTaxConfigs(prisma: PrismaClient) {

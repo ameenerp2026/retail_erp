@@ -17,6 +17,18 @@ import AddSubLedgerModal, {
 } from "../components/SubLedger/AddSubLedgerModal";
 import SubLedgerDetailDrawer from "../components/SubLedger/SubLedgerDetailDrawer";
 import { useAuth } from "@/context/useAuth";
+import { exportToCSV, type ExportColumn } from "@/utils/exportData";
+
+const EXPORT_COLUMNS: ExportColumn<SubLedger>[] = [
+  { header: "Code", accessor: (s) => s.code },
+  { header: "Name", accessor: (s) => s.name },
+  { header: "Type", accessor: (s) => s.type },
+  { header: "Linked Ledger", accessor: (s) => s.linkedLedger },
+  { header: "Opening Balance", accessor: (s) => s.openingBalanceRaw },
+  { header: "Balance Type", accessor: (s) => s.balanceType },
+  { header: "Credit Limit", accessor: (s) => s.creditLimitRaw },
+  { header: "Status", accessor: (s) => s.status },
+];
 
 type TypeTab = "All" | SubLedgerType;
 const TYPE_TABS: TypeTab[] = ["All", "Customer", "Vendor", "Employee"];
@@ -248,6 +260,7 @@ export default function SubLedgerPage() {
         <div className="page-actions">
           <button
             type="button"
+            onClick={() => exportToCSV(filtered, EXPORT_COLUMNS, "sub-ledgers.csv")}
             className="flex h-9 items-center gap-2 rounded-[14px] border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-500 sm:px-4"
           >
             <Download size={13} />

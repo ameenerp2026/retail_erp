@@ -1,5 +1,11 @@
 
 import prisma from '../../../config/prisma.js'
+import { assertGroupAccess, getDataAccess } from '../../../utils/admin/securities/dataAccess.js'
+import {
+  assertPermissionsAllowed,
+  assertRankAllowed,
+  getActor,
+} from '../../../utils/admin/securities/roleGuard.js'
 
 const roleInclude = {
   rolePermissions: {
@@ -51,8 +57,13 @@ async function validatePermissions(permissionIds: number[]) {
   return ids
 }
 
-export const getRoles = async () => {
+export const getRoles = async (actingUserId: number) => {
+  const access = await getDataAccess(actingUserId)
+
   return prisma.role.findMany({
+    where: access.isGlobal
+      ? {}
+      : { organizationGroupId: { in: access.memberGroupIds } },
     include: {
       _count: {
         select: {
@@ -79,14 +90,28 @@ export const getPermissions = async () => {
   })
 }
 
-export const getRoleById = async (id: number) => {
-  return prisma.role.findUnique({
-    where: { id },
+export const getRoleById = async (id: number, actingUserId: number) => {
+  const access = await getDataAccess(actingUserId)
+
+  return prisma.role.findFirst({
+    where: {
+      id,
+      ...(!access.isGlobal && {
+        organizationGroupId: { in: access.memberGroupIds },
+      }),
+    },
     include: roleInclude,
   })
 }
 
-export const createRole = async (input: CreateRoleInput) => {
+export const createRole = async (
+  input: CreateRoleInput,
+  actingUserId: number,
+) => {
+  const actor = await getActor(actingUserId)
+  assertGroupAccess(actor.access, input.organizationGroupId)
+  assertRankAllowed(actor, input.roleType)
+
   const name = input.name.trim()
 
   if (!name) throw new Error('ROLE_NAME_REQUIRED')
@@ -99,6 +124,7 @@ export const createRole = async (input: CreateRoleInput) => {
   if (!group) throw new Error('ORGANIZATION_GROUP_NOT_FOUND')
 
   const permissionIds = await validatePermissions(input.permissionIds)
+  assertPermissionsAllowed(actor, permissionIds)
 
   return prisma.$transaction(async (tx) => {
     return tx.role.create({
@@ -124,12 +150,19 @@ export const createRole = async (input: CreateRoleInput) => {
 export const updateRole = async (
   id: number,
   input: UpdateRoleInput,
+  actingUserId: number,
 ) => {
   const existing = await prisma.role.findUnique({
     where: { id },
+    include: { rolePermissions: { select: { permissionId: true } } },
   })
 
   if (!existing) throw new Error('ROLE_NOT_FOUND')
+
+  const actor = await getActor(actingUserId)
+  assertGroupAccess(actor.access, existing.organizationGroupId)
+  assertRankAllowed(actor, existing.roleType)
+  if (input.roleType !== undefined) assertRankAllowed(actor, input.roleType)
 
   if (existing.roleType === 'SUPER_ADMIN') {
     throw new Error('SUPER_ADMIN_MODIFICATION_NOT_ALLOWED')
@@ -143,6 +176,17 @@ export const updateRole = async (
     input.permissionIds === undefined
       ? undefined
       : await validatePermissions(input.permissionIds)
+
+  // Permissions the role already has may stay; only additions are a new grant
+  if (permissionIds !== undefined) {
+    const current = new Set(
+      existing.rolePermissions.map((item) => item.permissionId),
+    )
+    assertPermissionsAllowed(
+      actor,
+      permissionIds.filter((permissionId) => !current.has(permissionId)),
+    )
+  }
 
   return prisma.$transaction(async (tx) => {
     if (permissionIds !== undefined) {
@@ -185,7 +229,7 @@ export const updateRole = async (
   })
 }
 
-export const deleteRole = async (id: number) => {
+export const deleteRole = async (id: number, actingUserId: number) => {
   const role = await prisma.role.findUnique({
     where: { id },
     include: {
@@ -194,6 +238,10 @@ export const deleteRole = async (id: number) => {
   })
 
   if (!role) throw new Error('ROLE_NOT_FOUND')
+
+  const actor = await getActor(actingUserId)
+  assertGroupAccess(actor.access, role.organizationGroupId)
+  assertRankAllowed(actor, role.roleType)
 
   if (role.roleType === 'SUPER_ADMIN') {
     throw new Error('SUPER_ADMIN_DELETION_NOT_ALLOWED')
@@ -206,13 +254,25 @@ export const deleteRole = async (id: number) => {
   await prisma.role.delete({ where: { id } })
 }
 
-export const cloneRole = async (id: number, requestedName?: string) => {
+export const cloneRole = async (
+  id: number,
+  requestedName: string | undefined,
+  actingUserId: number,
+) => {
   const source = await prisma.role.findUnique({
     where: { id },
     include: { rolePermissions: true },
   })
 
   if (!source) throw new Error('ROLE_NOT_FOUND')
+
+  const actor = await getActor(actingUserId)
+  assertGroupAccess(actor.access, source.organizationGroupId)
+  assertRankAllowed(actor, source.roleType)
+  assertPermissionsAllowed(
+    actor,
+    source.rolePermissions.map((item) => item.permissionId),
+  )
 
   const name = requestedName?.trim() || `${source.name} Copy`
 

@@ -55,9 +55,7 @@ export function getAccountClassColumns(
       dataIndex: "linkedLedgers",
       key: "linkedLedgers",
       render: (count) => (
-        <button className="text-[#0B4D8C] text-sm font-medium hover:underline">
-          {count} ledgers
-        </button>
+        <span className="text-[#0B4D8C] text-sm font-medium">{count} ledgers</span>
       ),
     },
     {

@@ -1,7 +1,8 @@
 import bcrypt from "bcryptjs";
 import prisma from "./src/config/prisma.js";
 const email = "admin@streamys.in";
-const newPassword = "Streamys@12345";
+const newPassword = process.env.NEW_PASSWORD;
+if (!newPassword) throw new Error("Set NEW_PASSWORD in the environment first");
 async function resetPassword() {
     const hash = await bcrypt.hash(newPassword, 10);
     const user = await prisma.user.update({

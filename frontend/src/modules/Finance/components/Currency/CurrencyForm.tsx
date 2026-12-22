@@ -123,6 +123,7 @@ export default function CurrencyForm({ currency, onClose, onSubmit, isSubmitting
             <button
               type="button"
               onClick={() => setValue('isBase', false, { shouldValidate: true })}
+              disabled={currency?.isBase}
               className={`h-10 px-4 rounded-lg text-sm font-medium border transition ${
                 !isBase
                   ? 'text-[#043793] bg-[#0437931A] border-[#0437934D]'
@@ -132,7 +133,12 @@ export default function CurrencyForm({ currency, onClose, onSubmit, isSubmitting
               Standard
             </button>
           </div>
-          {isBase && (
+          {currency?.isBase && (
+            <p className="mt-2 text-xs text-slate-500">
+              This is the base currency. To change it, set another currency as base.
+            </p>
+          )}
+          {isBase && !currency?.isBase && (
             <p className="mt-2 text-xs text-amber-600">
               Setting this as base will unset the current base currency.
             </p>

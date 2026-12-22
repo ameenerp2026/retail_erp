@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Plus, RefreshCw } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-hot-toast";
+import { getApiErrorMessage } from "@/utils/apiError";
 import { currencyService } from "@/services/admin/finance/currencyService";
 import type { CurrencyRecord } from "@/types/currency";
 import { Modal } from "@/components/shared/Modal";
@@ -39,16 +40,8 @@ export default function CurrencyPage() {
       closeModal();
       toast.success("Currency added successfully!");
     },
-    onError: (error: any) => {
-      const fieldErrors = (error?.response?.data?.errors ?? {}) as Record<
-        string,
-        string[]
-      >;
-      const apiMessage =
-        error?.response?.data?.error ||
-        Object.values(fieldErrors)?.[0]?.[0] ||
-        "Failed to add currency";
-      toast.error(apiMessage);
+    onError: (error: unknown) => {
+      toast.error(getApiErrorMessage(error, "Failed to add currency"));
     },
   });
 
@@ -71,16 +64,8 @@ export default function CurrencyPage() {
       closeModal();
       toast.success("Currency updated successfully!");
     },
-    onError: (error: any) => {
-      const fieldErrors = (error?.response?.data?.errors ?? {}) as Record<
-        string,
-        string[]
-      >;
-      const apiMessage =
-        error?.response?.data?.error ||
-        Object.values(fieldErrors)?.[0]?.[0] ||
-        "Failed to update currency";
-      toast.error(apiMessage);
+    onError: (error: unknown) => {
+      toast.error(getApiErrorMessage(error, "Failed to update currency"));
     },
   });
 
@@ -93,24 +78,9 @@ export default function CurrencyPage() {
       setDeleting(null);
       toast.success("Currency deleted");
     },
-    onError: (error: any) => {
-      const apiMessage =
-        error?.response?.data?.error || "Failed to delete currency";
-      toast.error(apiMessage);
+    onError: (error: unknown) => {
+      toast.error(getApiErrorMessage(error, "Failed to delete currency"));
       setDeleting(null);
-    },
-  });
-
-  const refreshMutation = useMutation({
-    mutationFn: (id: string) => currencyService.refreshRate(id),
-    onSuccess: (updated) => {
-      queryClient.setQueryData<CurrencyRecord[]>(["currencies"], (prev = []) =>
-        prev.map((c) => (c.id === updated.id ? updated : c)),
-      );
-      toast.success(`${updated.code} rate refreshed`);
-    },
-    onError: () => {
-      toast.error("Failed to refresh rate");
     },
   });
 
@@ -156,16 +126,6 @@ export default function CurrencyPage() {
     deleteMutation.mutate(deleting.id);
   }
 
-  function handleRefresh(currency: CurrencyRecord) {
-    if (!canEdit) return;
-    refreshMutation.mutate(currency.id);
-  }
-
-  function handleRefreshAll() {
-    if (!canEdit) return;
-    currencies.forEach((currency) => refreshMutation.mutate(currency.id));
-  }
-
   if (isLoading) {
     return <div className="page-shell text-sm text-slate-500">Loading...</div>;
   }
@@ -180,21 +140,6 @@ export default function CurrencyPage() {
           </p>
         </div>
         <div className="page-actions">
-          {canEdit && (
-            <button
-              type="button"
-              onClick={handleRefreshAll}
-              disabled={refreshMutation.isPending}
-              className="flex h-9 items-center gap-2 rounded-[14px] border border-slate-200 bg-[#F5F7FB] px-3 text-xs font-semibold text-slate-500 disabled:opacity-50 sm:px-4"
-            >
-              <RefreshCw
-                size={13}
-                className={refreshMutation.isPending ? "animate-spin" : ""}
-              />
-              <span className="hidden sm:inline">Refresh Rates</span>
-            </button>
-          )}
-
           {canCreate && (
             <button
               type="button"
@@ -215,10 +160,8 @@ export default function CurrencyPage() {
             currency={currency}
             onEdit={openEdit}
             onDelete={handleDelete}
-            onRefresh={handleRefresh}
             canEdit={canEdit}
             canDelete={canDelete}
-            canRefresh={canEdit}
           />
         ))}
       </div>

@@ -1,7 +1,8 @@
+import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Lock, Save, Upload, Unlock } from "lucide-react";
-import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Save } from "lucide-react";
 import FormInput from "../../../components/forms/FormInput";
 import {
   organizationSchema,
@@ -10,102 +11,102 @@ import {
 import toast from "react-hot-toast";
 import apiClient from "../../../services/apiClient";
 import { getCountries, getStates } from "../../../services/location.service";
-import Can from "@/context/Can";
+import { useAuth } from "@/context/useAuth";
+import { getApiErrorMessage } from "@/utils/apiError";
 
-type RecordStatus = "DRAFT" | "LOCKED" | "ACTIVE";
+const QUERY_KEY = ["organization-groups"];
+
+type SavedOrganizationGroup = { id: number } & {
+  [Field in keyof Omit<OrganizationFormData, "logo">]?: string | null;
+};
+
+const EMPTY_FORM: OrganizationFormData = {
+  shortName: "",
+  financialYear: "April - March",
+  currency: "INR",
+  companyName: "",
+  cinNumber: "",
+  panNumber: "",
+  email: "",
+  phoneNumber: "",
+  website: "",
+  address: "",
+  state: "",
+  country: "IN",
+  pinCode: "",
+};
+
+const toFormValues = (saved: SavedOrganizationGroup): OrganizationFormData =>
+  Object.fromEntries(
+    Object.entries(EMPTY_FORM).map(([field, empty]) => [
+      field,
+      saved[field as keyof typeof EMPTY_FORM & keyof SavedOrganizationGroup] ?? empty,
+    ]),
+  ) as OrganizationFormData;
 
 function OrganizationGroup() {
-  const [status, setStatus] = useState<RecordStatus>("DRAFT");
-  const isLocked = status === "LOCKED";
+  const { hasPermission } = useAuth();
+  const queryClient = useQueryClient();
+  const { data: groups, isLoading } = useQuery({
+    queryKey: QUERY_KEY,
+    queryFn: async () => {
+      const res = await apiClient.get<{ data: SavedOrganizationGroup[] }>(
+        "/api/organization/org-group",
+      );
+      return res.data.data;
+    },
+    enabled: hasPermission("ORG_GROUP_VIEW"),
+  });
+
+  // A user belongs to one company; an administrator of several picks one
+  const [selectedId, setSelectedId] = useState<number | "new" | null>(null);
+  const current =
+    selectedId === "new"
+      ? undefined
+      : (groups?.find((group) => group.id === selectedId) ?? groups?.[0]);
+  const canCreate = hasPermission("ORG_GROUP_CREATE");
+  const canSave = current ? hasPermission("ORG_GROUP_EDIT") : canCreate;
+
   const {
     register,
     control,
     handleSubmit,
-    formState: { errors },
-    getValues,
+    formState: { errors, isSubmitting },
   } = useForm<OrganizationFormData>({
     resolver: zodResolver(organizationSchema),
-    defaultValues: {
-      shortName: "",
-      financialYear: "April - March",
-      currency: "INR",
-      companyName: "",
-      cinNumber: "",
-      panNumber: "",
-      email: "",
-      phoneNumber: "",
-      website: "",
-      address: "",
-      state: "",
-      country: "IN",
-      pinCode: "",
-    },
+    defaultValues: EMPTY_FORM,
+    values: current ? toFormValues(current) : EMPTY_FORM,
   });
 
-  // Save Changes - runs validation
   const onSave = async (data: OrganizationFormData) => {
+    const url = "/api/organization/org-group";
     try {
-      const formData = new FormData();
-      // Loop all fields and append
-      Object.entries(data).forEach(([key, value]) => {
-        if (key === "logo" && value instanceof FileList && value[0]) {
-          formData.append("logo", value[0]); // actual file
-        } else if (value !== undefined && value !== null) {
-          formData.append(key, String(value)); // convert other fields to string
-        }
-      });
-      console.log("formData", formData);
-      const res = await apiClient.post("/api/organization/org-group", data);
-
-      if (res.status !== 201) {
-        throw new Error("Save failed");
-      }
-
-      const result = await res.data;
-      console.log("API Response:", result);
-
-      setStatus("ACTIVE");
+      const res = current
+        ? await apiClient.patch<{ data: SavedOrganizationGroup }>(`${url}/${current.id}`, data)
+        : await apiClient.post<{ data: SavedOrganizationGroup }>(url, data);
+      await queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+      setSelectedId(res.data.data.id);
       toast.success("Saved successfully");
-    } catch (err) {
-      console.error(err);
-      toast.error("Failed to save");
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, "Failed to save"));
     }
   };
-
-  // Lock Record - no validation
-  const handleLock = () => {
-    const data = getValues();
-    console.log("Locking without validation:", data);
-    // Optional minimal check
-    if (!data.companyName) {
-      toast.error("Company Name required to lock");
-      return;
-    }
-    // TODO: replace with API call
-    // await fetch('/api/company/lock', { method: 'POST', body: JSON.stringify(data) })
-    setStatus("LOCKED");
-    toast.success("Record locked. Click Unlock to edit.");
-  };
-  // Unlock Record
-  const handleUnlock = () => {
-    console.log("Unlocking record");
-    // TODO: replace with API call later
-    // await fetch('/api/company/unlock', { method: 'POST' })
-    setStatus("DRAFT");
-    toast.success("Unlocked - you can edit now");
-  };
-  // const logoFiles = watch('logo')
-  //const fileName = logoFiles?.[0]?.name
 
   const selectedCountry = useWatch({ name: "country", control });
   const countries = getCountries();
   const states = selectedCountry ? getStates(selectedCountry) : [];
 
+  if (!hasPermission("ORG_GROUP_VIEW")) {
+    return <p>You do not have permission to view the organization group.</p>;
+  }
+
+  if (isLoading) {
+    return <div className="page-shell text-sm text-slate-500">Loading...</div>;
+  }
+
   return (
     <form
-      onSubmit={handleSubmit(onSave, (errors) => {
-        console.log(errors);
-      })}
+      onSubmit={handleSubmit(onSave)}
       className="page-shell"
     >
       <div className="page-header">
@@ -116,39 +117,44 @@ function OrganizationGroup() {
           </p>
         </div>
         <div className="page-actions">
-          {isLocked ? (
+          {((groups?.length ?? 0) > 1 || selectedId === "new") && (
+            <select
+              aria-label="Company"
+              value={selectedId === "new" ? "" : current?.id}
+              onChange={(event) => setSelectedId(Number(event.target.value))}
+              className="h-10 rounded-lg border border-gray-300 bg-white px-3 text-sm"
+            >
+              {selectedId === "new" && <option value="">New company</option>}
+              {groups?.map((group) => (
+                <option key={group.id} value={group.id}>
+                  {group.companyName}
+                </option>
+              ))}
+            </select>
+          )}
+          {canCreate && current && (
             <button
               type="button"
-              onClick={handleUnlock}
-              className="flex items-center gap-2 rounded-xl border border-amber-600 bg-amber-500 px-4 py-2.5 text-sm font-medium text-white"
+              onClick={() => setSelectedId("new")}
+              className="h-10 rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50"
             >
-              <Unlock size={14} /> <span>Unlock Record</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleLock}
-              className="flex h-10 items-center gap-1.5 rounded-lg border border-gray-300 bg-[linear-gradient(#F3F4F6,#E5E7EB)] px-3 text-sm font-medium text-gray-700 transition hover:bg-gray-300 sm:px-4"
-            >
-              <Lock size={14} />{" "}
-              <span className="hidden sm:inline">Lock Record</span>
+              New Company
             </button>
           )}
-
-          <Can permission="ORG_GROUP_CREATE">
+          {canSave && (
             <button
               type="submit"
-              disabled={isLocked}
+              disabled={isSubmitting}
               className="flex h-10 items-center gap-2 rounded-xl bg-[linear-gradient(#093055,#043793)] px-3 text-sm font-medium text-white transition hover:bg-blue-700 disabled:opacity-50 sm:px-4"
             >
               <Save size={14} />
-              <span>Save Changes</span>
+              <span>{isSubmitting ? "Saving..." : "Save Changes"}</span>
             </button>
-          </Can>
+          )}
         </div>
       </div>
       <fieldset
-        disabled={isLocked}
+        disabled={!canSave}
         className="space-y-4 disabled:opacity-60 sm:space-y-6"
       >
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-6">
@@ -157,31 +163,10 @@ function OrganizationGroup() {
               <h4 className="section-title text-[#043793]">Company Identity</h4>
               <div className="flex items-center justify-center my-4">
                 <div className="flex justify-center items-center bg-[linear-gradient(#043793,#093055)] w-25 h-25 rounded-2xl">
-                  <p className="flex text-center text-[#FFFFFF]">RS</p>
+                  <p className="flex text-center text-[#FFFFFF]">
+                    {(current?.shortName || current?.companyName || "").slice(0, 2).toUpperCase()}
+                  </p>
                 </div>
-              </div>
-              <div className="flex flex-col items-center gap-2">
-                <label className="cursor-pointer">
-                  <input
-                    type="file"
-                    className="hidden"
-                    accept="image/png,image/jpeg"
-                    //{...register('logo')}
-                  />
-                  <div className="flex justify-center items-center gap-2 bg-[#F1F5F9] w-30 h-10 rounded-2xl hover:bg-[#E2E8F0]">
-                    <Upload size={14} />
-                    <span>Upload Logo</span>
-                  </div>
-                </label>
-                <p className="text-[11px] text-[#94A3B8] mt-2 text-center">
-                  PNG, JPG up to 2MB. Recommended 256x256
-                </p>
-
-                {/* {fileName && (
-                  <span className="text-sm text-gray-600 truncate max-w-[200px]">
-                    {fileName}
-                  </span>
-                )} */}
               </div>
               <FormInput
                 label="Short Name"

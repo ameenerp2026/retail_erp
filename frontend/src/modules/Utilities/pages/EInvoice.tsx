@@ -1,60 +1,72 @@
-import { useRef, useState } from 'react'
-import { Receipt, Loader2, Check, CheckCircle2, Share2, Printer, Download, Info } from 'lucide-react'
+import { useState } from 'react'
+import { Receipt, Loader2 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { utilitiesService } from '@/services/utilitiesService'
-import type { CreateEInvoicePayload } from '@/types/Einvoice'
-import { generateDocumentPdf } from '@/utils/generateDocumentPdf'
-import { QRCodeCanvas } from 'qrcode.react'
+import type { CreateEInvoicePayload, EInvoiceCreateResult } from '@/types/Einvoice'
+import { getApiErrorMessage } from '@/utils/apiError'
+import { formatDate } from '@/utils/dateFormat'
+import { formatRupees } from '@/utils/formatRupees'
+import DraftDocument, { type DraftDocumentSpec } from '../components/Documents/DraftDocument'
 
-function todayISODate() {
-  const now = new Date()
-  const y = now.getFullYear()
-  const m = String(now.getMonth() + 1).padStart(2, '0')
-  const d = String(now.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
+// The server checks the date against India time, so the form does too
+const TODAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+
+/** Amounts come from the saved invoice: the server sets the tax rates. */
+function toDraftSpec(invoice: EInvoiceCreateResult, supplyTypeLabel: string): DraftDocumentSpec {
+  const totals = { taxable: 0, cgst: 0, sgst: 0, igst: 0 }
+  for (const item of invoice.items) {
+    const taxable = Number(item.taxableValue)
+    totals.taxable += taxable
+    totals.cgst += (taxable * Number(item.cgstRate)) / 100
+    totals.sgst += (taxable * Number(item.sgstRate)) / 100
+    totals.igst += (taxable * Number(item.igstRate)) / 100
+  }
+  const round = (value: number) => Math.round(value * 100) / 100
+  const taxes = [
+    { label: 'CGST', value: round(totals.cgst) },
+    { label: 'SGST', value: round(totals.sgst) },
+    { label: 'IGST', value: round(totals.igst) },
+  ].filter((tax) => tax.value > 0)
+
+  return {
+    title: 'E-Invoice',
+    documentNumber: invoice.documentNumber,
+    notice:
+      'It has not been sent to the GST portal, so it has no IRN or QR code. Register it on the government portal before you issue it.',
+    sections: [
+      {
+        title: 'INVOICE DETAILS',
+        fields: [
+          { label: 'Document Date', value: formatDate(invoice.documentDate) },
+          { label: 'Supply Type', value: supplyTypeLabel },
+          { label: 'HSN Code', value: invoice.items.map((item) => item.hsnCode).join(', ') },
+        ],
+      },
+      {
+        title: 'ENTITY DETAILS',
+        fields: [
+          { label: 'From GSTIN', value: invoice.seller.gstin },
+          { label: 'To GSTIN', value: invoice.toGstin },
+          { label: 'Buyer', value: invoice.toLegalName ?? '—' },
+          { label: 'From City', value: invoice.fromCity ?? '—' },
+          { label: 'To City', value: invoice.toCity ?? '—' },
+        ],
+      },
+      {
+        title: 'FINANCIALS',
+        fields: [
+          { label: 'Taxable Value', value: formatRupees(totals.taxable) },
+          ...taxes.map((tax) => ({ label: tax.label, value: formatRupees(tax.value) })),
+        ],
+      },
+    ],
+    totalLabel: 'Grand Total',
+    totalValue: round(totals.taxable) + taxes.reduce((sum, tax) => sum + tax.value, 0),
+  }
 }
-
-const TODAY = todayISODate()
-
-const GENERATING_STEPS = ['Validating invoice data...', 'Authenticating with NIC portal...', 'Generating IRN and QR...']
-
-// Demo-only helpers — no real IRP/GSP call happens anywhere in this flow.
-function fakeIrn() {
-  const bytes = Array.from({ length: 32 }, () => Math.floor(Math.random() * 256))
-  return bytes.map((b) => b.toString(16).padStart(2, '0')).join('')
-}
-function fakeAckNumber() {
-  return Array.from({ length: 12 }, () => Math.floor(Math.random() * 10)).join('')
-}
-function formatAckDate(d: Date) {
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(
-    d.getMinutes()
-  )}:${pad(d.getSeconds())}`
-}
-
-type GeneratedResult = {
-  irn: string
-  ackNumber: string
-  ackDate: string
-  documentNumber: string
-  documentDate: string
-  supplyTypeLabel: string
-  fromGstin: string
-  toGstin: string
-  fromCity: string
-  toCity: string
-  taxableValue: number
-  gstRate: number
-  sameState: boolean
-  taxAmount: number
-  grandTotal: number
-}
-
-type Stage = 'form' | 'generating' | 'generated'
 
 export default function EInvoicePage() {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error } = useQuery({
     queryKey: ['e-invoice-form-options'],
     queryFn: utilitiesService.getEInvoiceFormOptions,
   })
@@ -72,11 +84,9 @@ export default function EInvoicePage() {
   const [hsnCode, setHsnCode] = useState('')
   const [taxableValue, setTaxableValue] = useState('')
 
-  const [stage, setStage] = useState<Stage>('form')
-  const [stepIndex, setStepIndex] = useState(0)
+  const [isSaving, setIsSaving] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
-  const [result, setResult] = useState<GeneratedResult | null>(null)
-  const qrRef = useRef<HTMLCanvasElement>(null)
+  const [result, setResult] = useState<DraftDocumentSpec | null>(null)
 
   function resetForm() {
     setTransactionType('')
@@ -92,11 +102,6 @@ export default function EInvoicePage() {
     setHsnCode('')
     setTaxableValue('')
     setResult(null)
-    setStage('form')
-  }
-
-  function delay(ms: number) {
-    return new Promise((resolve) => setTimeout(resolve, ms))
   }
 
   async function handleSubmit() {
@@ -133,110 +138,25 @@ export default function EInvoicePage() {
       items: [{ hsnCode, taxableValue: taxableValueNum }],
     }
 
-    setStage('generating')
-    setStepIndex(0)
-
-    // Advance the fake progress steps on a fixed cadence, independent of
-    // when the real API call actually resolves — this is what makes the
-    // animation feel deliberate rather than just "loading spinner until done."
-    const stepTimer = setInterval(() => {
-      setStepIndex((i) => Math.min(i + 1, GENERATING_STEPS.length - 1))
-    }, 900)
-
-    const minAnimationTime = delay(GENERATING_STEPS.length * 900)
-
+    setIsSaving(true)
     try {
-      const [createResult] = await Promise.all([
-        utilitiesService.createEInvoice(payload),
-        minAnimationTime,
-      ])
-
-      const sellerProfile = data.sellerGstProfiles.find((p) => String(p.id) === sellerGstProfileId)
-      const hsn = data.hsnCodes.find((h) => h.code === hsnCode)
-      const gstRate = hsn?.gstRate ?? 0
-      const buyerStateCode = toGstin.slice(0, 2)
-      const sameState = sellerProfile?.stateCode === buyerStateCode
-      const taxAmount = Math.round(((taxableValueNum * gstRate) / 100) * 100) / 100
-      const grandTotal = taxableValueNum + taxAmount
-      const supplyTypeLabel = data.supplyTypes.find((s) => s.value === supplyType)?.label ?? supplyType
-
-      setResult({
-        irn: fakeIrn(),
-        ackNumber: fakeAckNumber(),
-        ackDate: formatAckDate(new Date()),
-        documentNumber: createResult.documentNumber,
-        documentDate,
-        supplyTypeLabel,
-        fromGstin: sellerProfile?.gstin ?? '',
-        toGstin,
-        fromCity: fromCity || '—',
-        toCity: toCity || '—',
-        taxableValue: taxableValueNum,
-        gstRate,
-        sameState,
-        taxAmount,
-        grandTotal,
-      })
-      setStage('generated')
-    } catch {
-      setSubmitError('Could not create the invoice. Please check the details and try again.')
-      setStage('form')
+      const invoice = await utilitiesService.createEInvoice(payload)
+      const label = data.supplyTypes.find((s) => s.value === supplyType)?.label ?? supplyType
+      setResult(toDraftSpec(invoice, label))
+    } catch (cause) {
+      setSubmitError(getApiErrorMessage(cause, 'Could not save the invoice. Please try again.'))
     } finally {
-      clearInterval(stepTimer)
+      setIsSaving(false)
     }
   }
-function handleDownloadPdf() {
-  if (!result) return
 
-  const taxRows = result.sameState
-    ? [
-        { label: `CGST (${(result.gstRate / 2).toFixed(1)}%)`, value: `Rs. ${(result.taxAmount / 2).toLocaleString('en-IN')}` },
-        { label: `SGST (${(result.gstRate / 2).toFixed(1)}%)`, value: `Rs. ${(result.taxAmount / 2).toLocaleString('en-IN')}` },
-      ]
-    : [{ label: `IGST (${result.gstRate}%)`, value: `Rs. ${result.taxAmount.toLocaleString('en-IN')}` }]
-
-  generateDocumentPdf({
-    documentTitle: 'E-Invoice',
-    referenceLabel: 'INVOICE REFERENCE NUMBER (IRN)',
-    referenceValue: result.irn,
-    metaLine: `Ack No: ${result.ackNumber}    Ack Date: ${result.ackDate}`,
-    sectionRows: [
-      [
-        {
-          title: 'INVOICE DETAILS',
-          fields: [
-            { label: 'Document No', value: result.documentNumber },
-            { label: 'Document Date', value: result.documentDate },
-            { label: 'Supply Type', value: result.supplyTypeLabel },
-            { label: 'Doc Type', value: 'Tax Invoice' },
-          ],
-        },
-        {
-          title: 'ENTITY DETAILS',
-          fields: [
-            { label: 'From GSTIN', value: result.fromGstin },
-            { label: 'To GSTIN', value: result.toGstin },
-            { label: 'From City', value: result.fromCity },
-            { label: 'To City', value: result.toCity },
-          ],
-        },
-      ],
-      [
-        {
-          title: 'FINANCIALS',
-          fields: [
-            { label: 'Taxable Value', value: `Rs. ${result.taxableValue.toLocaleString('en-IN')}` },
-            ...taxRows,
-          ],
-        },
-      ],
-    ],
-    totalLabel: 'Grand Total',
-    totalValue: `Rs. ${result.grandTotal.toLocaleString('en-IN')}`,
-    footerNote: 'Demo preview — this invoice was saved locally and was not submitted to any government system.',
-    filename: `e-invoice-${result.documentNumber}.pdf`,
-  })
-}
+  if (error) {
+    return (
+      <div role="alert" className="page-shell text-sm text-red-600">
+        {getApiErrorMessage(error, 'Could not load this form. Please try again.')}
+      </div>
+    )
+  }
 
   if (isLoading || !data) {
     return <div className="page-shell text-sm text-slate-500">Loading...</div>
@@ -246,212 +166,21 @@ function handleDownloadPdf() {
     <div className="page-shell">
       <div className="page-header">
         <div>
-          <h1 className="page-title">E-Invoice Generator</h1>
-          <p className="page-subtitle">Generate IRN and QR code via GST e-invoicing API</p>
+          <h1 className="page-title">E-Invoice Drafts</h1>
+          <p className="page-subtitle">Prepare invoice details for registration on the GST portal</p>
         </div>
       </div>
 
-      {stage === 'generated' && result ? (
-        <div>
-          <div className="mb-4 flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3">
-            <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-600" />
-            <div>
-              <p className="text-sm font-bold text-emerald-700">E-Invoice Generated Successfully</p>
-              <p className="text-xs text-emerald-600/80">Real-time registration with NIC portal was successful.</p>
-            </div>
-          </div>
-
-          <div className="section-card">
-            <div className="mb-5 flex flex-col gap-3 border-b border-slate-100 pb-5 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <p className="text-[10px] font-semibold tracking-wide text-slate-400">INVOICE REFERENCE NUMBER (IRN)</p>
-                <p className="mt-1 break-all text-sm font-bold text-[#043793]">{result.irn}</p>
-                <p className="mt-1.5 text-xs text-slate-400">
-                  Ack No: <span className="font-medium text-slate-500">{result.ackNumber}</span>
-                  <span className="mx-2">·</span>
-                  Ack Date: <span className="font-medium text-slate-500">{result.ackDate}</span>
-                </p>
-              </div>
-              <div className="flex shrink-0 gap-2">
-                <button
-                  type="button"
-                  className="flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-                >
-                  <Share2 size={13} /> Share
-                </button>
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-                >
-                  <Printer size={13} /> Print
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDownloadPdf}
-                  className="flex h-9 items-center gap-1.5 rounded-xl bg-[linear-gradient(#093055,#043793)] px-3 text-xs font-semibold text-white"
-                >
-                  <Download size={13} /> Download PDF
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-[110px_1fr_1fr_170px]">
-              <div className="flex flex-col items-center gap-1.5">
-                <div className="flex h-24 w-24 items-center justify-center rounded-xl border border-slate-200 bg-white p-2">
-                  <QRCodeCanvas
-                    ref={qrRef}
-                    value={result.irn}
-                    size={80}
-                    level="M"
-                    fgColor="#043793"
-                  />
-                </div>
-                <p className="text-center text-[10px] font-semibold leading-tight text-[#0aa6a6]">
-                  GST PORTAL VALIDATION READY
-                </p>
-                <p className="text-center text-[10px] leading-tight text-slate-400">
-                  Scanned for GST portal validation
-                </p>
-              </div>
-
-              <div>
-                <p className="mb-2 text-[10px] font-semibold tracking-wide text-slate-400">INVOICE DETAILS</p>
-                <dl className="space-y-1.5 text-xs">
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-400">Document No</dt>
-                    <dd className="font-semibold text-slate-700">{result.documentNumber}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-400">Document Date</dt>
-                    <dd className="font-semibold text-slate-700">{result.documentDate}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-400">Supply Type</dt>
-                    <dd className="font-semibold text-slate-700">{result.supplyTypeLabel}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-400">Doc Type</dt>
-                    <dd className="font-semibold text-slate-700">Tax Invoice</dd>
-                  </div>
-                </dl>
-              </div>
-
-              <div>
-                <p className="mb-2 text-[10px] font-semibold tracking-wide text-slate-400">ENTITY DETAILS</p>
-                <dl className="space-y-1.5 text-xs">
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-400">From GSTIN</dt>
-                    <dd className="font-semibold text-slate-700">{result.fromGstin}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-400">To GSTIN</dt>
-                    <dd className="font-semibold text-slate-700">{result.toGstin}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-400">From City</dt>
-                    <dd className="font-semibold text-slate-700">{result.fromCity}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-400">To City</dt>
-                    <dd className="font-semibold text-slate-700">{result.toCity}</dd>
-                  </div>
-                </dl>
-              </div>
-
-              <div className="rounded-xl bg-slate-50 p-3">
-                <p className="mb-2 text-[10px] font-semibold tracking-wide text-slate-400">FINANCIALS</p>
-                <dl className="space-y-1.5 text-xs">
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-400">Taxable Value</dt>
-                    <dd className="font-semibold text-slate-700">₹{result.taxableValue.toLocaleString('en-IN')}</dd>
-                  </div>
-                  {result.sameState ? (
-                    <>
-                      <div className="flex justify-between gap-3">
-                        <dt className="text-slate-400">CGST ({(result.gstRate / 2).toFixed(1)}%)</dt>
-                        <dd className="font-semibold text-slate-700">
-                          ₹{(result.taxAmount / 2).toLocaleString('en-IN')}
-                        </dd>
-                      </div>
-                      <div className="flex justify-between gap-3">
-                        <dt className="text-slate-400">SGST ({(result.gstRate / 2).toFixed(1)}%)</dt>
-                        <dd className="font-semibold text-slate-700">
-                          ₹{(result.taxAmount / 2).toLocaleString('en-IN')}
-                        </dd>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="flex justify-between gap-3">
-                      <dt className="text-slate-400">IGST ({result.gstRate}%)</dt>
-                      <dd className="font-semibold text-slate-700">₹{result.taxAmount.toLocaleString('en-IN')}</dd>
-                    </div>
-                  )}
-                  <div className="mt-2 flex justify-between gap-3 border-t border-slate-200 pt-2">
-                    <dt className="font-semibold text-slate-500">Grand Total</dt>
-                    <dd className="text-sm font-bold text-[#043793]">₹{result.grandTotal.toLocaleString('en-IN')}</dd>
-                  </div>
-                </dl>
-              </div>
-            </div>
-
-            <div className="mt-5 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
-              <p className="flex items-center gap-1.5 text-xs text-slate-400">
-                <Info size={13} className="shrink-0" />
-                IRN has been successfully pushed to the E-Way Bill system.
-              </p>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={resetForm}
-                  className="h-9 rounded-xl border border-red-200 px-4 text-xs font-semibold text-red-600 hover:bg-red-50"
-                >
-                  Cancel IRN
-                </button>
-                <button
-                  type="button"
-                  onClick={resetForm}
-                  className="h-9 rounded-xl bg-[linear-gradient(#093055,#043793)] px-4 text-xs font-semibold text-white"
-                >
-                  Done
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <p className="mt-3 text-center text-[10px] text-slate-300">
-            Demo preview — this invoice was saved locally and was not submitted to any government system.
-          </p>
-        </div>
+      {result ? (
+        <DraftDocument spec={result} onNew={resetForm} />
       ) : (
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_340px]">
           <div className="section-card">
             <h2 className="section-title mb-4">Invoice Details</h2>
 
-            {stage === 'generating' ? (
-              <div className="flex min-h-[280px] flex-col items-center justify-center gap-2 text-center">
-                <Loader2 size={32} className="animate-spin text-[#0aa6a6]" />
-                <p className="mt-2 text-sm font-semibold text-[#043793]">Generating IRN...</p>
-                <p className="text-xs text-slate-400">Connecting to GST e-invoice API</p>
-                <ul className="mt-3 space-y-1.5 text-left">
-                  {GENERATING_STEPS.map((step, i) => (
-                    <li key={step} className="flex items-center gap-2 text-xs">
-                      {i < stepIndex ? (
-                        <Check size={13} className="shrink-0 text-emerald-500" />
-                      ) : i === stepIndex ? (
-                        <Loader2 size={13} className="shrink-0 animate-spin text-[#0aa6a6]" />
-                      ) : (
-                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-slate-200" />
-                      )}
-                      <span className={i <= stepIndex ? 'text-slate-600' : 'text-slate-300'}>{step}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : (
               <>
                 {submitError && (
-                  <div className="mb-4 rounded-xl border border-red-100 bg-red-50 px-4 py-2.5 text-xs text-red-600">
+                  <div role="alert" className="mb-4 rounded-xl border border-red-100 bg-red-50 px-4 py-2.5 text-xs text-red-600">
                     {submitError}
                   </div>
                 )}
@@ -532,7 +261,18 @@ function handleDownloadPdf() {
                       type="text"
                       value={toGstin}
                       onChange={(e) => setToGstin(e.target.value.toUpperCase())}
-                      placeholder="07AABCS1429B1ZC"
+                      placeholder={supplyType && supplyType !== 'b2b' ? 'GSTIN, or URP if unregistered' : '07AABCS1429B1ZC'}
+                      className="h-10 w-full rounded-[10px] border border-slate-200 bg-slate-50 px-3 text-sm outline-none placeholder:text-slate-400/70 focus:border-[#043793]/40 focus:ring-2 focus:ring-[#043793]/10"
+                    />
+                  </label>
+
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-semibold text-slate-400">Buyer Name</span>
+                    <input
+                      type="text"
+                      value={toLegalName}
+                      onChange={(e) => setToLegalName(e.target.value)}
+                      placeholder="Legal name of the buyer"
                       className="h-10 w-full rounded-[10px] border border-slate-200 bg-slate-50 px-3 text-sm outline-none placeholder:text-slate-400/70 focus:border-[#043793]/40 focus:ring-2 focus:ring-[#043793]/10"
                     />
                   </label>
@@ -614,31 +354,30 @@ function handleDownloadPdf() {
                 <button
                   type="button"
                   onClick={handleSubmit}
-                  className="mt-6 flex h-10 w-full items-center justify-center rounded-[14px] bg-[linear-gradient(#093055,#043793)] text-sm font-semibold text-white"
+                  disabled={isSaving}
+                  className="mt-6 flex h-10 w-full items-center justify-center gap-2 rounded-[14px] bg-[linear-gradient(#093055,#043793)] text-sm font-semibold text-white disabled:opacity-60"
                 >
-                  Generate E-Invoice
+                  {isSaving && <Loader2 size={14} className="animate-spin" />}
+                  {isSaving ? 'Saving...' : 'Save Draft'}
                 </button>
               </>
-            )}
           </div>
 
           <div className="rounded-2xl border border-[rgba(11,77,140,0.12)] bg-[rgba(11,77,140,0.03)] p-5 shadow-sm">
             <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[rgba(11,77,140,0.1)] text-[#043793]">
               <Receipt size={26} />
             </div>
-            <h3 className="mb-2 text-sm font-bold text-[#043793]">About E-Invoicing</h3>
-            <p className="mb-4 text-xs leading-relaxed text-slate-400">
-              Generate Invoice Reference Numbers (IRN) and QR codes compliant with the GST
-              e-invoicing mandate for B2B transactions above ₹5 crore turnover.
+            <h3 className="mb-2 text-sm font-bold text-[#043793]">About E-Invoice Drafts</h3>
+            <p className="mb-4 text-xs leading-relaxed text-slate-500">
+              This page saves an invoice draft in this system. It is not connected to the GST portal.
             </p>
             <ul className="space-y-2">
               {[
-                'Mandatory for registered taxpayers above the turnover threshold',
-                'Real-time registration with the NIC portal',
-                'Auto-populated in GSTR-1',
-                'Prevents fake billing',
+                'Tax rates are taken from the HSN code',
+                'CGST and SGST apply within a state, IGST between states',
+                'The IRN and QR code are issued only by the government portal',
               ].map((bullet) => (
-                <li key={bullet} className="text-xs text-slate-400">
+                <li key={bullet} className="text-xs text-slate-500">
                   • {bullet}
                 </li>
               ))}

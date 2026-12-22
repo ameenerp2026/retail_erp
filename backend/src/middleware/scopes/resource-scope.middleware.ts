@@ -1,5 +1,4 @@
 import { Response, NextFunction } from "express";
-import prisma from "../../config/prisma.js";
 import { AuthRequest } from "../auth.middleware.js";
 import { getUserScopes } from "../../utils/admin/securities/scope.helper.js";
 import { canAccessScope } from "../../utils/admin/securities/scope.authorization.js";

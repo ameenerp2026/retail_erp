@@ -1,10 +1,8 @@
 // services/currencyService.ts
 import type { CurrencyRecord, CreateCurrencyRequest, UpdateCurrencyRequest } from '@/types/currency'
-import { MOCK_CURRENCIES } from '@/mocks/currencyMocks'
 import apiClient from '@/services/apiClient'
 
 const API_BASE = '/api/finance/currencies'
-const USE_MOCKS = import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS === 'true'
 
 type RawCurrency = {
   id: number
@@ -34,7 +32,6 @@ function mapToCurrencyRecord(raw: RawCurrency): CurrencyRecord {
 
 export const currencyService = {
   getAll: async (): Promise<CurrencyRecord[]> => {
-    if (USE_MOCKS) return MOCK_CURRENCIES
     const res = await apiClient.get<{ success: boolean; data: RawCurrency[] }>(API_BASE)
     return res.data.data.map(mapToCurrencyRecord)
   },
@@ -51,10 +48,5 @@ export const currencyService = {
 
   delete: async (id: string): Promise<void> => {
     await apiClient.delete(`${API_BASE}/${id}`)
-  },
-
-  refreshRate: async (id: string): Promise<CurrencyRecord> => {
-    const res = await apiClient.post<{ success: boolean; data: RawCurrency }>(`${API_BASE}/${id}/refresh`)
-    return mapToCurrencyRecord(res.data.data)
   },
 }

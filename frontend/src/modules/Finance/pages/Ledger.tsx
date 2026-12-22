@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Download, Filter, Plus, Search } from "lucide-react";
+import { Download, Plus, Search } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-hot-toast";
 import { getApiErrorMessage } from "@/utils/apiError";
@@ -12,6 +12,18 @@ import CreateLedgerModal, {
   type CreateLedgerFormValues,
 } from "../components/Ledger/CreateLedgerModal";
 import { useAuth } from "@/context/useAuth";
+import { exportToCSV, type ExportColumn } from "@/utils/exportData";
+
+const EXPORT_COLUMNS: ExportColumn<Ledger>[] = [
+  { header: "Code", accessor: (l) => l.ledgerId },
+  { header: "Ledger Name", accessor: (l) => l.name },
+  { header: "Account Group", accessor: (l) => l.accountGroup },
+  { header: "Account Class", accessor: (l) => l.accountClass?.className },
+  { header: "Opening Balance", accessor: (l) => l.openingBalanceRaw },
+  { header: "Balance Type", accessor: (l) => l.balanceType },
+  { header: "GST Applicable", accessor: (l) => l.gstEnabled },
+  { header: "Status", accessor: (l) => l.status },
+];
 
 const GROUP_DOT: Record<LedgerAccountGroup, string> = {
   Assets: "bg-blue-500",
@@ -241,6 +253,7 @@ export default function LedgerPage() {
         <div className="page-actions">
           <button
             type="button"
+            onClick={() => exportToCSV(filtered, EXPORT_COLUMNS, "ledgers.csv")}
             className="flex h-9 items-center gap-2 rounded-[14px] border border-slate-200 bg-[#F5F7FB] px-3 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 sm:px-4"
           >
             <Download size={13} />
@@ -293,13 +306,6 @@ export default function LedgerPage() {
             className="h-9 w-full rounded-xl border border-slate-200 bg-white pr-3 pl-9 text-xs text-slate-700 outline-none placeholder:text-slate-400 focus:border-[#043793]/40 focus:ring-2 focus:ring-[#043793]/10"
           />
         </div>
-        <button
-          type="button"
-          className="flex h-9 items-center gap-2 rounded-[14px] border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-500"
-        >
-          <Filter size={13} />
-          Filters
-        </button>
       </div>
 
       <ReusableTable

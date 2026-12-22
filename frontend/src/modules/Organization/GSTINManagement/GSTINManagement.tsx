@@ -8,7 +8,7 @@ import GSTINModal from "./components/GSTINModal";
 import { GSTINRecord } from "@/types/gstin";
 import type { GstinFormData } from "@/components/forms/validate.schema";
 import ReusableTable from "@/components/shared/ReusableTable";
-//import { gstinService } from "@/services/gstinService";
+import { getApiErrorMessage } from "@/utils/apiError";
 import Can from "@/context/Can";
 import { useAuth } from "@/context/useAuth";
 import {
@@ -31,12 +31,7 @@ export default function GSTINManagement() {
       toast.success("GSTIN added successfully");
       setIsModalOpen(false);
     } catch (error) {
-      console.error("Create GSTIN failed:", error);
-
-      toast.error(
-        (error as { response?: { data?: { message?: string } } })?.response
-          ?.data?.message || "Failed to add GSTIN",
-      );
+      toast.error(getApiErrorMessage(error, "Failed to add GSTIN"));
     }
   }
 
@@ -52,49 +47,13 @@ export default function GSTINManagement() {
     );
   }, [search, gstins]);
 
-  function handleReVerify(record: GSTINRecord) {
-    console.log("Re-verify", record.gstin);
-    //     // call API to re-verify
-  }
+  const columns = getGSTINColumns();
 
-  const columns = getGSTINColumns(
-    handleReVerify,
-    hasPermission("GSTIN_MANAGE"),
-  );
-  const totalGSTINs = gstins.length;
+  const countOf = (status: string) =>
+    gstins.filter((item: GSTINRecord) => item.status.toUpperCase() === status).length;
+  const counts = [gstins.length, countOf("VERIFIED"), countOf("PENDING"), countOf("FAILED")];
+  const statCards = GSTIN_STAT_CARDS.map((card, index) => ({ ...card, count: counts[index] }));
 
-  //  const verifiedCount = gstins.filter(
-  //     (item) => item.status === "Verified"
-  //   ).length;
-
-  //   const pendingCount = gstins.filter(
-  //     (item) => item.status === "Pending"
-  //   ).length;
-
-  //   const failedCount = gstins.filter(
-  //     (item) => item.status === "Failed"
-  //   ).length;
-
-  const statCards = [
-    {
-      ...GSTIN_STAT_CARDS[0],
-      count: totalGSTINs,
-    },
-    {
-      ...GSTIN_STAT_CARDS[1],
-      count: 0,
-      //count: verifiedCount,
-    },
-    // {
-    //   ...GSTIN_STAT_CARDS[2],
-    //   count: pendingCount,
-    // },
-    {
-      ...GSTIN_STAT_CARDS[2],
-      //count: failedCount,
-      count: 0,
-    },
-  ];
   if (!hasPermission("GSTIN_VIEW")) {
     return (
       <div className="page-shell">
@@ -108,7 +67,7 @@ export default function GSTINManagement() {
         <div>
           <h1 className="page-title">GSTIN Management</h1>
           <p className="page-subtitle">
-            GST registration, verification and compliance tracking
+            GST registrations of your organization units
           </p>
         </div>
         <Can permission="GSTIN_MANAGE">

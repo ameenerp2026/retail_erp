@@ -2,14 +2,11 @@ import type { Request, Response } from "express";
 import { ProductAttributeService } from "../../../services/inventory/productSetup/attribute.services.js";
 import { AuthRequest } from "../../../middleware/auth.middleware.js";
 import { audit } from "../../../utils/admin/securities/audit.utils.js";
-import { httpError } from "../../../utils/httpError.js";
-import type {
-  CreateDefinitionInput,
-  RenameDefinitionsInput,
-  ValueInput,
-} from "../../../validations/Inventory/productSetup/attribute.validation.js";
+import type { RenameDefinitionsInput } from "../../../validations/Inventory/productSetup/attribute.validation.js";
+import { toAppError } from "../../../utils/apiError.js";
 
-const handleError = (error: any, res: Response) => {
+const handleError = (cause: unknown, res: Response) => {
+  const error = toAppError(cause);
   if (error.code === "P2002") {
     return res
       .status(409)
@@ -17,6 +14,7 @@ const handleError = (error: any, res: Response) => {
   }
   if (error.status)
     return res.status(error.status).json({ message: error.message });
+  console.error(error);
   return res.status(500).json({ message: "Something went wrong" });
 };
 
