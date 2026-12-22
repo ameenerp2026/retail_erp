@@ -1,4 +1,5 @@
 import { Routes, Route, Navigate } from "react-router-dom"
+import RequireAuth from "./RequireAuth"
 import DashBoardLayout from "../layouts/DashBoardLayout"
 import LoginForm from "../modules/auth/pages/LoginForm"
 import DashBoard from "../modules/dashboard/pages/DashBoard"
@@ -42,6 +43,7 @@ export default function AppRoutes() {
     />
 
     {/* App Layout */}
+    <Route element={<RequireAuth />}>
     <Route
       element={<DashBoardLayout />}
     >
@@ -93,6 +95,7 @@ export default function AppRoutes() {
         <Route path="reports" element={<ModulePlaceholder title="Inventory Reports" description="Comprehensive stock, aging, movement, and discrepancy reports." />} />
         <Route path="configuration" element={<ModulePlaceholder title="Configuration" description="Inventory settings, policies, and system parameters." />} />
       </Route>
+    </Route>
     </Route>
 
     {/* Default Route */}

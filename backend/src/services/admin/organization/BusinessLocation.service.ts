@@ -1,12 +1,32 @@
 
 import prisma from '../../../config/prisma.js';
 import { Prisma } from '@prisma/client';
+import { httpError } from '../../../utils/httpError.js';
+import {
+  assertUnitAccess,
+  findAccessibleGstin,
+  getDataAccess,
+  unitWhere,
+} from '../../../utils/admin/securities/dataAccess.js';
 import type {
   CreateBusinessLocationInput,
   UpdateBusinessLocationInput,
 } from '../../../types/businessLocation.types.js';
 
-export async function createBusinessLocation(data: CreateBusinessLocationInput) {
+// Both the parent unit and the linked GSTIN must be within the user's access
+async function assertLinksAllowed(
+  data: { parentOrganizationUnitId: number; linkedGSTINId: number },
+  userId: number,
+) {
+  const access = await getDataAccess(userId);
+  await assertUnitAccess(access, Number(data.parentOrganizationUnitId));
+  if (!(await findAccessibleGstin(access, Number(data.linkedGSTINId)))) {
+    throw httpError(403, 'You do not have access to this GSTIN');
+  }
+}
+
+export async function createBusinessLocation(data: CreateBusinessLocationInput, userId: number) {
+    await assertLinksAllowed(data, userId);
 
     const businessLocation = await prisma.businessLocation.create({
         data: {
@@ -64,8 +84,9 @@ export async function createBusinessLocation(data: CreateBusinessLocationInput) 
 
   }
 
-  export const getBusinessLocationData = async () => {
+  export const getBusinessLocationData = async (userId: number) => {
   return prisma.businessLocation.findMany({
+    where: { parentOrganizationUnit: { is: unitWhere(await getDataAccess(userId)) } },
     orderBy: { updatedAt: "desc" },
   });
 };
@@ -99,8 +120,10 @@ export const deleteBusinessLoaction = async (id: number) => {
 
 export const updateBusinessLocation = async(
     id:number, 
-    data:any
+    data:any,
+    userId:number
 )=>{
+    await assertLinksAllowed(data, userId);
     return prisma.businessLocation.update({
         data: {
             locationName: data.locationName,    

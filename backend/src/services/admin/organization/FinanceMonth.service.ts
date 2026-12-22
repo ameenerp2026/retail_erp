@@ -1,4 +1,5 @@
 import prisma from '../../../config/prisma.js'
+import { accountingYearWhere, getDataAccess } from '../../../utils/admin/securities/dataAccess.js'
 
 // export const createFinanceMonth = async (data: any) => {
 //   return prisma.financeMonth.create({
@@ -11,16 +12,18 @@ import prisma from '../../../config/prisma.js'
 //     },
 //   });
 // };
-export const getFinanceMonths = async () => {
+export const getFinanceMonths = async (userId: number) => {
   return prisma.financeMonth.findMany({
+    where: { accountingYear: { is: accountingYearWhere(await getDataAccess(userId)) } },
     orderBy: { startDate: "desc" },
   });
 };
 
-export const getFinanceMonthById = async (accountingYearId: number) => {
+export const getFinanceMonthById = async (accountingYearId: number, userId: number) => {
   return prisma.financeMonth.findMany({
     where: {
       accountingYearId,
+      accountingYear: { is: accountingYearWhere(await getDataAccess(userId)) },
     },
     orderBy: {
       startDate: "asc",

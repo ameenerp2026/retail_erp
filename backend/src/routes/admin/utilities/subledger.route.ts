@@ -10,6 +10,7 @@ import type {
 } from '../../../types/Subledgerimport.types.js'
 import prisma from '../../../config/prisma.js'
 import { authMiddleware } from '../../../middleware/auth.middleware.js'
+import { getDataAccess, ledgerWhere } from '../../../utils/admin/securities/dataAccess.js'
 import { authorize } from '../../../middleware/authorize.js'
 import { subLedgerService } from '../../../services/admin/finance/SubLedger.service.js'
 
@@ -78,11 +79,12 @@ type RowPlan = {
   } | null
 }
 
-async function loadLookups(): Promise<Lookups> {
+async function loadLookups(userId: number): Promise<Lookups> {
+  const accessibleLedgers = await ledgerWhere(await getDataAccess(userId))
   const [ledgers, subLedgerTypes, existingSubLedgers] = await Promise.all([
-    prisma.ledger.findMany({ select: { id: true, ledgerName: true } }),
+    prisma.ledger.findMany({ where: accessibleLedgers, select: { id: true, ledgerName: true } }),
     prisma.subLedgerType.findMany({ select: { id: true, typeName: true } }),
-    prisma.subLedger.findMany({ select: { subLedgerName: true, ledgerId: true } }),
+    prisma.subLedger.findMany({ where: { ledger: { is: accessibleLedgers } }, select: { subLedgerName: true, ledgerId: true } }),
   ])
 
   const ledgerByName = new Map<string, LedgerLookup>(
@@ -340,7 +342,7 @@ router.post('/import/preview', authorize('SUB_LEDGER_VIEW'), upload.single('file
 
   let plans: RowPlan[]
   try {
-    const lookups = await loadLookups()
+    const lookups = await loadLookups((req as any).user.id)
     plans = await loadFileAndBuildPlans(req.file.buffer, lookups)
   } catch (err) {
     return handleParseError(err, res)
@@ -379,7 +381,7 @@ router.post('/import', authorize('SUB_LEDGER_CREATE'), upload.single('file'), as
 
   let plans: RowPlan[]
   try {
-    const lookups = await loadLookups()
+    const lookups = await loadLookups((req as any).user.id)
     plans = await loadFileAndBuildPlans(req.file.buffer, lookups)
   } catch (err) {
     return handleParseError(err, res)

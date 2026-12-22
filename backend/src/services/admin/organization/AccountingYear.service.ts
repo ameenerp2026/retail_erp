@@ -1,5 +1,6 @@
 import { FinanceStatus } from '@prisma/client';
 import prisma from '../../../config/prisma.js'
+import { accountingYearWhere, getDataAccess } from '../../../utils/admin/securities/dataAccess.js'
 
 export const createAccountingYear = async (
   data: any,
@@ -81,10 +82,11 @@ export const createAccountingYear = async (
   });
 };
 
-export const getAccountingYearById = async (id: number) => {
-  return prisma.accountingYear.findUnique({
+export const getAccountingYearById = async (id: number, userId: number) => {
+  return prisma.accountingYear.findFirst({
     where: {
       id,
+      ...accountingYearWhere(await getDataAccess(userId)),
     },
     include: {
       createdBy: {
@@ -108,8 +110,9 @@ export const getAccountingYearById = async (id: number) => {
   })
 }
 
-export const getAccountingYear = async () => {
+export const getAccountingYear = async (userId: number) => {
   return prisma.accountingYear.findMany({
+    where: accountingYearWhere(await getDataAccess(userId)),
     include: {
       createdBy: {
         select: {

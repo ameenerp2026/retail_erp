@@ -39,9 +39,7 @@ export const createOrgUnitController = async (
   res: Response
 ) => {
   try {
-    console.log("createOrganizationUnit", req.body);
-
-    const result = await createOrganizationUnit(req.body);
+    const result = await createOrganizationUnit(req.body, (req as AuthRequest).user!.id);
 
 
      await logOrgUnitAction(
@@ -54,7 +52,10 @@ export const createOrgUnitController = async (
       message: "Organization unit saved successfully",
       data: result,
     });
-  } catch (error) {
+  } catch (error: any) {
+    if (error?.status) {
+      return res.status(error.status).json({ message: error.message });
+    }
     console.error(error);
       await logOrgUnitAction(
       req,
@@ -141,7 +142,8 @@ export const updateOrgUnitController = async (
 
     const result = await updateOrganizationUnit(
       id,
-      req.body
+      req.body,
+      (req as AuthRequest).user!.id
     );
     await logOrgUnitAction(
       req,
@@ -154,6 +156,9 @@ export const updateOrgUnitController = async (
       data: result,
     });
   } catch (error: any) {
+    if (error?.status) {
+      return res.status(error.status).json({ message: error.message });
+    }
  await logOrgUnitAction(
       req,
       "Organization Unit",

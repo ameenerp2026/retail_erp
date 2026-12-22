@@ -22,8 +22,8 @@ export const getUsers = async (req: Request, res: Response) => {
         : undefined
 
     const [data, counts] = await Promise.all([
-      usersService.list(search),
-      usersService.counts(),
+      usersService.list((req as any).user.id, search),
+      usersService.counts((req as any).user.id),
     ])
 
     return res.status(200).json({ message: 'Users fetched successfully', data, counts })
@@ -40,7 +40,7 @@ export const getUserById = async (req: Request, res: Response) => {
       return res.status(400).json({ message: 'Invalid user id' })
     }
 
-    const data = await usersService.getById(id)
+    const data = await usersService.getById(id, (req as any).user.id)
     return res.status(200).json({ message: 'User fetched successfully', data })
   } catch (error) {
     return handleError(error, res)

@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express'
+import type { AuthRequest } from '../middleware/auth.middleware.js'
 import * as userLogsService from '../services/admin/userLogs.service.js'
 
 export const getUserLogsHandler = async (
@@ -21,7 +22,11 @@ export const getUserLogsHandler = async (
       })
     }
 
-    const result = await userLogsService.getUserLogs(page, limit)
+    const result = await userLogsService.getUserLogs(
+      page,
+      limit,
+      (req as AuthRequest).user!.id,
+    )
 
     return res.status(200).json({
       message: 'User logs fetched successfully',

@@ -1,4 +1,5 @@
 import prisma from '../../../config/prisma.js';
+import { findAccessibleGstin, getDataAccess, unitWhere } from '../../../utils/admin/securities/dataAccess.js';
 
 export const TRANSACTION_TYPES = [
   { value: 'outward', label: 'Outward' },
@@ -30,9 +31,11 @@ export const einvoiceService = {
   // Function to fetch dropdown/lookup data for the e-invoice form.
   // From GSTIN is picked from the GSTIN model; From/To City and From/To PIN
   // are free text on the form, so they aren't sourced here.
-  getFormOptions: async () => {
+  getFormOptions: async (userId: number) => {
+    const access = await getDataAccess(userId);
     const [gstins, hsnCodes] = await Promise.all([
       prisma.gSTIN.findMany({
+        where: { organizationUnit: { is: unitWhere(access) } },
         // TODO: consider filtering to only "usable" statuses once
         // GSTINStatus values are confirmed, e.g. where: { status: 'APPROVED' }
         select: {
@@ -76,7 +79,7 @@ export const einvoiceService = {
 
   // Function to create a new e-invoice. Auto-numbers per seller+financial
   // year, and does not call any IRP/GSP — status is always created as 'draft'.
-  createEInvoice: async (input: any, userId?: number) => {
+  createEInvoice: async (input: any, userId: number) => {
     const {
       transactionType,
       supplyType,
@@ -100,7 +103,7 @@ export const einvoiceService = {
     }
 
     const sellerId = Number(sellerGstProfileId);
-    const seller = await prisma.gSTIN.findUnique({ where: { id: sellerId } });
+    const seller = await findAccessibleGstin(await getDataAccess(userId), sellerId);
     if (!seller) {
       const err: any = new Error("Selected From GSTIN does not exist");
       err.code = "INVALID_SELLER";

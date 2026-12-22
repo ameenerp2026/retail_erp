@@ -4,7 +4,7 @@ import { subLedgerService } from '../../../services/admin/finance/SubLedger.serv
 
 export const getSubLedgersHandler = async (req: Request, res: Response) => {
   try {
-    const data = await subLedgerService.getSubLedgers()
+    const data = await subLedgerService.getSubLedgers((req as any).user.id)
     return res.status(200).json({ success: true, data })
   } catch (err: any) {
     console.error(err)

@@ -1,4 +1,5 @@
 import prisma from '../../config/prisma.js'
+import { getDataAccess, userWhere } from '../../utils/admin/securities/dataAccess.js'
 interface CreateAuditLogInput {
   level?: 'INFO' | 'SUCCESS' | 'ERROR' | 'WARNING'
   action: string
@@ -38,16 +39,28 @@ export const createAuditLog = async (
 export const getUserLogs = async (
   page = 1,
   limit = 20,
+  actingUserId: number,
 ) => {
+  const access = await getDataAccess(actingUserId)
+  const visibleUsers = access.isGlobal
+    ? null
+    : await prisma.user.findMany({
+        where: userWhere(access),
+        select: { id: true },
+      })
+  const where = visibleUsers
+    ? { userId: { in: visibleUsers.map((user) => user.id) } }
+    : {}
   const skip = (page - 1) * limit
 
   const [logs, total] = await prisma.$transaction([
     prisma.auditLog.findMany({
+      where,
       orderBy: { createdAt: 'desc' },
       skip,
       take: limit,
     }),
-    prisma.auditLog.count(),
+    prisma.auditLog.count({ where }),
   ])
 
   return {

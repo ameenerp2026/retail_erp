@@ -1,4 +1,20 @@
 import prisma from '../../../config/prisma.js';
+import { httpError } from '../../../utils/httpError.js';
+import { assertUnitAccess, getDataAccess, ledgerWhere } from '../../../utils/admin/securities/dataAccess.js';
+
+const findAccessibleLedger = async (id: number, userId: number) => {
+  const ledger = await prisma.ledger.findFirst({
+    where: { AND: [{ id }, await ledgerWhere(await getDataAccess(userId))] },
+  });
+  if (!ledger) throw httpError(404, 'Ledger not found', { code: 'NOT_FOUND' });
+  return ledger;
+};
+
+const assertLedgerUnit = async (organizationUnitId: unknown, userId: number) => {
+  if (!organizationUnitId) return;
+  await assertUnitAccess(await getDataAccess(userId), Number(organizationUnitId));
+};
+
 // Function to generate a unique ledger code
 async function generateLedgerCode(tx: any): Promise<string> {
   // Find the highest existing LED-### code and increment it.
@@ -23,7 +39,7 @@ async function generateLedgerCode(tx: any): Promise<string> {
 //service to handle ledger operations
 export const ledgerService = {
   // Function to create a new ledger
-  createLedger: async (input: any, userId?: number) => {
+  createLedger: async (input: any, userId: number) => {
     const {
       ledgerName,
       accountClassId,
@@ -35,6 +51,8 @@ export const ledgerService = {
       gstApplicable,
       status,
     } = input;
+    await assertLedgerUnit(organizationUnitId, userId);
+
     // ledgerCode intentionally not destructured from input — it's always
     // server-generated, never accepted from the frontend
 
@@ -73,8 +91,9 @@ export const ledgerService = {
     });
   },
 // Function to get all ledgers
-  getLedgers: async () => {
+  getLedgers: async (userId: number) => {
     return await prisma.ledger.findMany({
+      where: await ledgerWhere(await getDataAccess(userId)),
       include: {
         accountClass: { select: { id: true, className: true } },
         accountGroup: { select: { id: true, rootGroupName: true } },
@@ -86,9 +105,9 @@ export const ledgerService = {
     });
   },
 // Function to get a ledger by ID
-  getLedgerById: async (id: number) => {
-    return await prisma.ledger.findUnique({
-      where: { id },
+  getLedgerById: async (id: number, userId: number) => {
+    return await prisma.ledger.findFirst({
+      where: { AND: [{ id }, await ledgerWhere(await getDataAccess(userId))] },
       include: {
         accountClass: { select: { id: true, className: true } },
         accountGroup: { select: { id: true, rootGroupName: true } },
@@ -98,7 +117,7 @@ export const ledgerService = {
     });
   },
   // Function to update a ledger
-  updateLedger: async (id: number, input: any, userId?: number) => {
+  updateLedger: async (id: number, input: any, userId: number) => {
   const {
     ledgerName,
     accountClassId,
@@ -111,12 +130,8 @@ export const ledgerService = {
     status,
   } = input;
 
-  const existing = await prisma.ledger.findUnique({ where: { id } });
-  if (!existing) {
-    const err: any = new Error("Ledger not found");
-    err.code = "NOT_FOUND";
-    throw err;
-  }
+  const existing = await findAccessibleLedger(id, userId);
+  await assertLedgerUnit(organizationUnitId, userId);
 
   const accountClass = await prisma.accountClass.findUnique({ where: { id: Number(accountClassId) } });
   if (!accountClass || accountClass.accountGroupId !== Number(accountGroupId)) {
@@ -151,13 +166,8 @@ export const ledgerService = {
   });
 },
   // Function to delete a ledger (soft delete)
-  deleteLedger: async (id: number, userId?: number) => {
-  const existing = await prisma.ledger.findUnique({ where: { id } });
-  if (!existing) {
-    const err: any = new Error("Ledger not found");
-    err.code = "NOT_FOUND";
-    throw err;
-  }
+  deleteLedger: async (id: number, userId: number) => {
+  await findAccessibleLedger(id, userId);
   return prisma.ledger.update({
     where: { id },
       data: {

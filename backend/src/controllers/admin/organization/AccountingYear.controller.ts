@@ -39,7 +39,7 @@ export const getAccountingYearController = async (
   res: Response
 ) => {
    try {
-     const years = await getAccountingYear();
+     const years = await getAccountingYear((req as AuthRequest).user!.id);
 
   if (!years) {
       return res.status(404).json({
@@ -69,7 +69,7 @@ export const getAccountingYearByIdController = async (
     
     const id = Number(req.params.id);
 
-    const result = await getAccountingYearById(id);
+    const result = await getAccountingYearById(id, (req as AuthRequest).user!.id);
 
     if (!result) {
       return res.status(404).json({

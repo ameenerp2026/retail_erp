@@ -7,7 +7,7 @@ export const getFormOptionsHandler = async (
   res: Response
 ): Promise<void> => {
   try {
-    const data = await ewaybillService.getFormOptions();
+    const data = await ewaybillService.getFormOptions((req as any).user.id);
 
     res.status(200).json({
       success: true,

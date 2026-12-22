@@ -9,7 +9,6 @@ export const creategstDetailsController = async (
   req: AuthRequest,
   res: Response
 ) => {
-  console.log('createGST',req.body)
   try {
 
     if (!req.user) {
@@ -28,7 +27,10 @@ export const creategstDetailsController = async (
       data: result,
       
     });
-  } catch (error) {
+  } catch (error: any) {
+    if (error?.status) {
+      return res.status(error.status).json({ message: error.message });
+    }
     console.error(error);
 
     return res.status(500).json({
@@ -42,7 +44,7 @@ export const getGSTDetailsController = async (
   res: Response
 ): Promise<void> => {
   try {
-    const gstDetails = await getGSTDetails()
+    const gstDetails = await getGSTDetails((req as AuthRequest).user!.id)
 
     if (!gstDetails) {
       res.status(404).json({

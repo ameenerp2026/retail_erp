@@ -11,6 +11,7 @@ export const getUserScopes = async (
   const userRoles = await prisma.userRole.findMany({
     where: {
       userId,
+      role: { status: "ACTIVE" },
     },
     select: {
       organizationGroupId: true,

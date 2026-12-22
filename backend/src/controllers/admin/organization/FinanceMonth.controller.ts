@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import type { AuthRequest } from "../../../middleware/auth.middleware.js";
 import {
   // createFinanceMonth,
   getFinanceMonths,
@@ -37,7 +38,7 @@ export const getFinanceMonthsController = async (
 
     const id = Number(req.params.id);
 
-    const result = await getFinanceMonths();
+    const result = await getFinanceMonths((req as AuthRequest).user!.id);
 
     if (!result) {
       return res.status(404).json({
@@ -65,7 +66,7 @@ export const getFinanceMonthByIdController = async (
 
     const id = Number(req.params.id);
 
-    const result = await getFinanceMonthById(id);
+    const result = await getFinanceMonthById(id, (req as AuthRequest).user!.id);
 
    if (result.length === 0) {
       return res.status(404).json({

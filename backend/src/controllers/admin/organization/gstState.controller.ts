@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import type { AuthRequest } from "../../../middleware/auth.middleware.js";
 import {
   getGstStateTable,
   getGstStateStats,
@@ -11,7 +12,7 @@ import {
 
 export async function getGstStateTableHandler(req: Request, res: Response) {
   try {
-    const rows = await getGstStateTable();
+    const rows = await getGstStateTable((req as AuthRequest).user!.id);
     res.status(200).json({ data: rows });
   } catch (err) {
     console.error("[gstState.controller] getGstStateTableHandler failed:", err);
@@ -21,7 +22,7 @@ export async function getGstStateTableHandler(req: Request, res: Response) {
 
 export async function getGstStateStatsHandler(req: Request, res: Response) {
   try {
-    const stats = await getGstStateStats();
+    const stats = await getGstStateStats((req as AuthRequest).user!.id);
     res.status(200).json({ data: stats });
   } catch (err) {
     console.error("[gstState.controller] getGstStateStatsHandler failed:", err);
@@ -48,7 +49,7 @@ export async function getGstStateByIdHandler(req: Request, res: Response) {
       return res.status(400).json({ error: "Invalid state id." });
     }
 
-    const state = await getGstStateById(id);
+    const state = await getGstStateById(id, (req as AuthRequest).user!.id);
 
     if (!state) {
       return res.status(404).json({ error: "GST state not found." });
@@ -68,7 +69,7 @@ export async function getLinkedStoresByState(req: Request, res: Response) {
       return res.status(400).json({ error: "Invalid state id." });
     }
 
-    const linkedStores = await fetchLinkedStores(id);
+    const linkedStores = await fetchLinkedStores(id, (req as AuthRequest).user!.id);
     res.status(200).json({ data: linkedStores });
   } catch (err) {
     console.error("[gstState.controller] getLinkedStoresByState failed:", err);

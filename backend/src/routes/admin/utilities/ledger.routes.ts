@@ -11,6 +11,7 @@ import type {
 import prisma from '../../../config/prisma.js'
 import { authMiddleware } from '../../../middleware/auth.middleware.js'
 import { authorize } from '../../../middleware/authorize.js'
+import { getDataAccess, unitWhere } from '../../../utils/admin/securities/dataAccess.js'
 import { ledgerService } from '../../../services/admin/finance/Ledger.service.js'
 
 const router = Router()
@@ -88,11 +89,12 @@ type RowPlan = {
   } | null
 }
 
-async function loadLookups(): Promise<Lookups> {
+async function loadLookups(userId: number): Promise<Lookups> {
+  const access = await getDataAccess(userId)
   const [accountGroups, accountClasses, orgUnits, existingLedgers] = await Promise.all([
     prisma.accountGroup.findMany({ select: { id: true, rootGroupName: true } }),
     prisma.accountClass.findMany({ select: { id: true, className: true, accountGroupId: true } }),
-    prisma.organizationUnit.findMany({ select: { id: true, organizationUnit: true } }),
+    prisma.organizationUnit.findMany({ where: unitWhere(access), select: { id: true, organizationUnit: true } }),
     prisma.ledger.findMany({ select: { ledgerName: true, accountClassId: true } }),
   ])
 
@@ -358,7 +360,7 @@ router.post('/import/preview', upload.single('file'), async (req: Request, res: 
 
   let plans: RowPlan[]
   try {
-    const lookups = await loadLookups()
+    const lookups = await loadLookups((req as any).user.id)
     plans = await loadFileAndBuildPlans(req.file.buffer, lookups)
   } catch (err) {
     return handleParseError(err, res)
@@ -397,7 +399,7 @@ router.post('/import', upload.single('file'), async (req: Request, res: Response
 
   let plans: RowPlan[]
   try {
-    const lookups = await loadLookups()
+    const lookups = await loadLookups((req as any).user.id)
     plans = await loadFileAndBuildPlans(req.file.buffer, lookups)
   } catch (err) {
     return handleParseError(err, res)

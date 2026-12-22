@@ -1,4 +1,5 @@
 import prisma from '../../../config/prisma.js';
+import { findAccessibleGstin, getDataAccess, unitWhere } from '../../../utils/admin/securities/dataAccess.js';
 
 export const TRANSPORT_MODES = [
   { value: 'road', label: 'Road' },
@@ -43,9 +44,11 @@ function startOfToday(): Date {
 // Service to handle e-way bill operations
 export const ewaybillService = {
   // Function to fetch dropdown/lookup + reference data for the e-way bill form
-  getFormOptions: async () => {
+  getFormOptions: async (userId: number) => {
+    const access = await getDataAccess(userId);
     const [gstins, hsnCodes] = await Promise.all([
       prisma.gSTIN.findMany({
+        where: { organizationUnit: { is: unitWhere(access) } },
         select: {
           id: true,
           gstin: true,
@@ -90,7 +93,7 @@ export const ewaybillService = {
   // year (sharing DocumentSequence with e-invoices, disambiguated by
   // docType), and does not call any government E-Way Bill system — status
   // is always created as 'draft'.
-  createEWayBill: async (input: any, userId?: number) => {
+  createEWayBill: async (input: any, userId: number) => {
     const {
       transactionType,
       supplyType,
@@ -118,7 +121,7 @@ export const ewaybillService = {
     }
 
     const sellerId = Number(sellerGstProfileId);
-    const seller = await prisma.gSTIN.findUnique({ where: { id: sellerId } });
+    const seller = await findAccessibleGstin(await getDataAccess(userId), sellerId);
     if (!seller) {
       const err: any = new Error("Selected From GSTIN does not exist");
       err.code = "INVALID_SELLER";

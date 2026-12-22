@@ -28,6 +28,9 @@ export const createLedgerHandler = async (req: Request, res: Response) => {
       data,
     });
   } catch (err: any) {
+    if (err.status) {
+      return res.status(err.status).json({ message: err.message, error: err.message });
+    }
     if (err.code === "P2002") {
       return res.status(409).json({
         errors: { ledgerName: ["This ledger name already exists in the selected account class"] },
@@ -49,7 +52,7 @@ export const getLedgersHandler = async (
   res: Response
 ): Promise<void> => {
   try {
-    const data = await ledgerService.getLedgers();
+    const data = await ledgerService.getLedgers((req as any).user.id);
 
     res.status(200).json({
       success: true,
@@ -72,7 +75,7 @@ export const getLedgerByIdHandler = async (
   try {
     const id = Number(req.params.id);
 
-    const data = await ledgerService.getLedgerById(id);
+    const data = await ledgerService.getLedgerById(id, (req as any).user.id);
 
     if (!data) {
       res.status(404).json({
@@ -134,6 +137,9 @@ export const updateLedgerHandler = async (req: Request, res: Response) => {
       data,
     });
   } catch (err: any) {
+    if (err.status) {
+      return res.status(err.status).json({ message: err.message, error: err.message });
+    }
     if (err.code === "P2025") {
       // record to update not found
       return res.status(404).json({ error: "Ledger not found" });
@@ -165,6 +171,9 @@ export const deleteLedgerHandler = async (req: Request, res: Response) => {
     await ledgerService.deleteLedger(id, userId);
     return res.status(200).json({ success: true, message: "Ledger deleted successfully" });
   } catch (err: any) {
+    if (err.status) {
+      return res.status(err.status).json({ message: err.message, error: err.message });
+    }
     if (err.code === "NOT_FOUND") {
       return res.status(404).json({ error: "Ledger not found" });
     }

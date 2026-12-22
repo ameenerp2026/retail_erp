@@ -114,23 +114,11 @@ if (options.resource === "organizationGroup") {
 }
 
 const scopes = await getUserScopes(req.user.id);
-console.log("========== SCOPE DEBUG ==========");
-console.log("Resource:", options.resource);
-console.log("Resource ID:", id);
-console.log("Organization Group ID:", organizationGroupId!);
-console.log("Organization Unit ID:", organizationUnitId);
-console.log("User ID:", req.user.id);
-console.log("User Scopes:", scopes);
 const allowed = canAccessScope(
   scopes,
   organizationGroupId!,
   organizationUnitId
 );
-
-
-
-console.log("Allowed:", allowed);
-console.log("================================");
 
 if (!allowed) {
   res.status(403).json({

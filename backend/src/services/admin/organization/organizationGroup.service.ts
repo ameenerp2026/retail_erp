@@ -1,4 +1,5 @@
 import prisma from "../../../config/prisma.js";
+import { getDataAccess } from "../../../utils/admin/securities/dataAccess.js";
 
 export const createOrganizationGroup = async (data: any) => {
   return prisma.organizationGroup.create({
@@ -21,8 +22,12 @@ export const createOrganizationGroup = async (data: any) => {
     },
   });
 };
-export const getOrganizationGroup = async () => {
-  return prisma.organizationGroup.findMany();
+export const getOrganizationGroup = async (userId: number) => {
+  const access = await getDataAccess(userId);
+
+  return prisma.organizationGroup.findMany({
+    where: access.isGlobal ? {} : { id: { in: access.memberGroupIds } },
+  });
 };
 
 export const getOrganizationGroupById = async (id: number) => {

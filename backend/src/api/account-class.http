@@ -2,11 +2,11 @@
 
 ### Get active account groups (for dropdown)
 GET {{baseUrl}}/account-groups/active
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MiwibWFpbCI6InNoaXZsZWVsYUBnbWFpbC5jb20iLCJpYXQiOjE3ODYzNTI1ODYsImV4cCI6MTc4NjQzODk4Nn0.LBbDhLqFtWT1GTFZaBfOwYxEbtTHEJAnQauaLdklh3w
+Authorization: Bearer {{token}}
 
 ### Create account class - happy path
 POST {{baseUrl}}/account-class
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MiwibWFpbCI6InNoaXZsZWVsYUBnbWFpbC5jb20iLCJpYXQiOjE3ODYzNTI1ODYsImV4cCI6MTc4NjQzODk4Nn0.LBbDhLqFtWT1GTFZaBfOwYxEbtTHEJAnQauaLdklh3w
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -58,16 +58,16 @@ Content-Type: application/json
 
 ### List all account classes
 GET {{baseUrl}}/account-class
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MiwibWFpbCI6InNoaXZsZWVsYUBnbWFpbC5jb20iLCJpYXQiOjE3ODYzNTI1ODYsImV4cCI6MTc4NjQzODk4Nn0.LBbDhLqFtWT1GTFZaBfOwYxEbtTHEJAnQauaLdklh3w
+Authorization: Bearer {{token}}
 
 
 ### Get single account class by id
 GET {{baseUrl}}/account-class/1
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwibWFpbCI6InNoaXZsZWVsYUBnbWFpbC5jb20iLCJpYXQiOjE3ODU0MDY5NjQsImV4cCI6MTc4NTQ5MzM2NH0.dqihb-YxeFriILazxSlL8cre7GezxdulVao9hySbLDw
+Authorization: Bearer {{token}}
 
 ### Update account class
 PATCH {{baseUrl}}/account-class/1
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwibWFpbCI6InNoaXZsZWVsYUBnbWFpbC5jb20iLCJpYXQiOjE3ODU0MDY5NjQsImV4cCI6MTc4NTQ5MzM2NH0.dqihb-YxeFriILazxSlL8cre7GezxdulVao9hySbLDw
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -77,8 +77,8 @@ Content-Type: application/json
 
 ### Delete (soft delete) account class
 DELETE {{baseUrl}}/account-class/1
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwibWFpbCI6InNoaXZsZWVsYUBnbWFpbC5jb20iLCJpYXQiOjE3ODU0MDY5NjQsImV4cCI6MTc4NTQ5MzM2NH0.dqihb-YxeFriILazxSlL8cre7GezxdulVao9hySbLDw
+Authorization: Bearer {{token}}
 
 #### Get account classes by group
 GET {{baseUrl}}/account-class/by-group/1
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwibWFpbCI6InNoaXZsZWVsYUBnbWFpbC5jb20iLCJpYXQiOjE3ODY1MTY1OTMsImV4cCI6MTc4NjYwMjk5M30.ghrZhquh7kW7-D1K2NouRv29wbAf8SomwlCZYHA_Lfs
+Authorization: Bearer {{token}}

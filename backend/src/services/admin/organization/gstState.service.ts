@@ -1,6 +1,10 @@
-import { PrismaClient } from "@prisma/client";
+import prisma from "../../../config/prisma.js";
+import { getDataAccess, unitWhere } from "../../../utils/admin/securities/dataAccess.js";
 
-const prisma = new PrismaClient();
+// GST states are shared, but stores and GSTINs shown with them are not
+const accessibleUnit = async (userId: number) => ({
+  is: unitWhere(await getDataAccess(userId)),
+});
 
 export interface GstStateRow {
   id: number;
@@ -24,7 +28,8 @@ export interface GstStateStats {
 }
 
 // ── Table rows ──────────────────────────────────────────────
-export async function getGstStateTable(): Promise<GstStateRow[]> {
+export async function getGstStateTable(userId: number): Promise<GstStateRow[]> {
+  const unit = await accessibleUnit(userId);
   const states = await prisma.gstState.findMany({
     orderBy: { code: "asc" },
     include: { createdBy: { select: { name: true } } },
@@ -34,13 +39,13 @@ export async function getGstStateTable(): Promise<GstStateRow[]> {
     states.map(async (state) => {
       const [linkedStores, activeGstins, sezGstinCount] = await Promise.all([
         prisma.businessLocation.count({
-          where: { state: state.isoCode },
+          where: { state: state.isoCode, parentOrganizationUnit: unit },
         }),
         prisma.gSTIN.count({
-          where: { state: state.name, status: "VERIFIED" },
+          where: { organizationUnit: unit, state: state.name, status: "VERIFIED" },
         }),
         prisma.gSTIN.count({
-          where: { state: state.name, registrationType: "SEZ" }, // fixed
+          where: { organizationUnit: unit, state: state.name, registrationType: "SEZ" }, // fixed
         }),
       ]);
 
@@ -64,16 +69,17 @@ export async function getGstStateTable(): Promise<GstStateRow[]> {
 }
 
 // ── Top stat cards ──────────────────────────────────────────
-export async function getGstStateStats(): Promise<GstStateStats> {
+export async function getGstStateStats(userId: number): Promise<GstStateStats> {
+  const unit = await accessibleUnit(userId);
   const [totalStates, activeGstins, igstEnabled] = await Promise.all([
     prisma.gstState.count(),
-    prisma.gSTIN.count({ where: { status: "VERIFIED" } }),
+    prisma.gSTIN.count({ where: { status: "VERIFIED", organizationUnit: unit } }),
     prisma.gstState.count({ where: { igstEnabled: true } }),
   ]);
 
   const statesWithSEZGstins = await prisma.gSTIN.groupBy({
     by: ['state'],
-    where: { registrationType: 'SEZ' },
+    where: { registrationType: 'SEZ', organizationUnit: unit },
   });
 
   return {
@@ -93,7 +99,8 @@ export async function getGstStateOptions() {
 }
 
 // ── Single state (edit view) ──────────────────────────────────
-export async function getGstStateById(id: number): Promise<GstStateRow | null> {
+export async function getGstStateById(id: number, userId: number): Promise<GstStateRow | null> {
+  const unit = await accessibleUnit(userId);
   const state = await prisma.gstState.findUnique({
     where: { id },
     include: { createdBy: { select: { name: true } } },
@@ -103,13 +110,13 @@ export async function getGstStateById(id: number): Promise<GstStateRow | null> {
 
   const [linkedStores, activeGstins, sezGstinCount] = await Promise.all([
     prisma.businessLocation.count({
-      where: { state: state.isoCode },
+      where: { state: state.isoCode, parentOrganizationUnit: unit },
     }),
     prisma.gSTIN.count({
-      where: { state: state.name, status: "VERIFIED" },
+      where: { organizationUnit: unit, state: state.name, status: "VERIFIED" },
     }),
     prisma.gSTIN.count({
-      where: { state: state.name, registrationType: "SEZ" },
+      where: { organizationUnit: unit, state: state.name, registrationType: "SEZ" },
     }),
   ]);
 
@@ -128,12 +135,13 @@ export async function getGstStateById(id: number): Promise<GstStateRow | null> {
   };
 }
 
-export async function getLinkedStoresByState(stateId: number) {
+export async function getLinkedStoresByState(stateId: number, userId: number) {
+  const unit = await accessibleUnit(userId);
   const state = await prisma.gstState.findUnique({ where: { id: stateId } });
   if (!state) return [];
 
   const locations = await prisma.businessLocation.findMany({
-    where: { state: state.isoCode },
+    where: { state: state.isoCode, parentOrganizationUnit: unit },
     include: { parentOrganizationUnit: { select: { organizationUnit: true } } },
     orderBy: { locationName: "asc" },
   });

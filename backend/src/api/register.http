@@ -3,6 +3,6 @@ Content-Type: application/json
 
 {
   "email": "shivleela@gmail.com",
-  "password": "shiv@123",
+  "password": "{{password}}",
   "name": "shivleela"
 }

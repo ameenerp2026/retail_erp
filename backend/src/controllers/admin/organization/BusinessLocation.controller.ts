@@ -46,7 +46,7 @@ export const createBusinessLocationController = async (
       });
     }
 
-    const location = await createBusinessLocation(data);
+    const location = await createBusinessLocation(data, (req as AuthRequest).user!.id);
       await logOrgUnitAction(
       req,
       "CREATED BUSINESS_LOCATION",
@@ -58,6 +58,9 @@ export const createBusinessLocationController = async (
       data: location,
     });
   } catch (error: any) {
+    if (error?.status) {
+      return res.status(error.status).json({ message: error.message });
+    }
     console.error('Create Business Location Error:', error);
  await logOrgUnitAction(
       req,
@@ -76,7 +79,7 @@ export const getBusinessLocationController = async (
   res: Response
 ) => {
    try {
-     const location = await getBusinessLocationData();
+     const location = await getBusinessLocationData((req as AuthRequest).user!.id);
 
   if (!location) {
       return res.status(404).json({
@@ -169,7 +172,8 @@ export const updateBusinessLocationController = async (
 
     const result = await updateBusinessLocation(
       id,
-      req.body
+      req.body,
+      (req as AuthRequest).user!.id
     );
       await logOrgUnitAction(
       req,
@@ -181,6 +185,9 @@ export const updateBusinessLocationController = async (
       data: result,
     });
   } catch (error: any) {
+    if (error?.status) {
+      return res.status(error.status).json({ message: error.message });
+    }
     await logOrgUnitAction(
       req,
       "FAILED_TO_UPDATE_BUSINESS_LOCATION",

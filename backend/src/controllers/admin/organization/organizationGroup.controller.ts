@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import type { AuthRequest } from "../../../middleware/auth.middleware.js";
 import {
   createOrganizationGroup,
   getOrganizationGroup,
@@ -10,7 +11,6 @@ export const createOrgGroupController = async (
   req: Request,
   res: Response
 ) => {
-  console.log('createOrgGroupController',req.body)
   try {
     
     const result = await createOrganizationGroup(req.body);
@@ -33,7 +33,7 @@ export const getOrgGroupController = async (
   res: Response
 ) => {
    try {
-     const groups = await getOrganizationGroup();
+     const groups = await getOrganizationGroup((req as AuthRequest).user!.id);
 
   if (!groups) {
       return res.status(404).json({
@@ -86,7 +86,6 @@ export const updateOrgGroupController = async (
   req: Request,
   res: Response
 ) => {
-    console.log('Body',res)
   try {
     
     const id = Number(req.params.id);

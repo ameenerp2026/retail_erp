@@ -9,12 +9,6 @@ export const authorize = (requiredPermission: string) => {
     next: NextFunction
   ): Promise<void> => {
     try {
-
-
-            console.log("========== AUTHORIZE DEBUG ==========");
-      console.log("Required permission:", requiredPermission);
-      console.log("User:", req.user);
-      
       if (!req.user) {
         res.status(401).json({
           message: "Authentication required",
@@ -22,54 +16,28 @@ export const authorize = (requiredPermission: string) => {
         return;
       }
 
-      // 2. Find user's roles and permissions
-      const userRoles = await prisma.userRole.findMany({
+      // Only ACTIVE roles grant permissions
+      const grant = await prisma.userRole.findFirst({
         where: {
           userId: req.user.id,
-        },
-        include: {
           role: {
-            include: {
-              rolePermissions: {
-                include: {
-                  permission: true,
-                },
-              },
+            status: "ACTIVE",
+            rolePermissions: {
+              some: { permission: { code: requiredPermission } },
             },
           },
         },
+        select: { id: true },
       });
-    console.log("User roles count:", userRoles.length);
 
-      console.log(
-        "USER ROLES:",
-        userRoles.map((userRole) => ({
-          roleId: userRole.role.id,
-          roleName: userRole.role.name,
-          permissions: userRole.role.rolePermissions.map(
-            (rolePermission) => rolePermission.permission.code
-          ),
-        }))
-      );
-      // 3. Check whether any role contains required permission
-      const hasPermission = userRoles.some((userRole) =>
-        userRole.role.rolePermissions.some(
-          (rolePermission) =>
-            rolePermission.permission.code === requiredPermission
-        )
-      );
-    console.log("Has required permission:", hasPermission);
-      // 4. Permission not found
-      if (!hasPermission) {
+      if (!grant) {
         res.status(403).json({
           message: "Forbidden",
           requiredPermission,
         });
         return;
       }
-    console.log("✅ Permission allowed");
-      console.log("====================================");
-      // 5. Permission exists
+
       next();
     } catch (error) {
       console.error("Authorization error:", error);
