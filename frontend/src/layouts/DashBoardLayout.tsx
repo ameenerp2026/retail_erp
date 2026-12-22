@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Sidebar from "@/layouts/SideBar";
 import Topbar from "@/layouts/TopBar";
+import ErrorBoundary from "@/components/shared/ErrorBoundary";
+import PageLoader from "@/components/shared/PageLoader";
+import QueryErrorBanner from "@/components/shared/QueryErrorBanner";
 
 function DashBoardLayout() {
   const location = useLocation();
@@ -61,7 +64,12 @@ function DashBoardLayout() {
           onMenuClick={() => setSidebarOpenPath(location.pathname)}
         />
         <main className="flex-1 overflow-x-hidden px-4 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-6">
-          <Outlet />
+          <QueryErrorBanner />
+          <ErrorBoundary resetKey={location.pathname}>
+            <Suspense fallback={<PageLoader />}>
+              <Outlet />
+            </Suspense>
+          </ErrorBoundary>
         </main>
       </div>
     </div>

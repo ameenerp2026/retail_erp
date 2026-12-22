@@ -2,7 +2,7 @@ import DetailPanel, { type DetailRow } from '@/components/shared/DetailPanel'
 import type { FinancePeriod } from '@/types/finance'
 import StatusTag, { type StatusType } from '@/components/shared/StatusTags'
 import { formatDate, formatDateTime } from '@/utils/dateFormat'
-import { useGetFinanceActivity } from '@/hooks/admin/organization/useFinanceService'
+import { toFinanceActivity } from '../financeActivity'
 
 type Props = {
   period: FinancePeriod
@@ -10,8 +10,6 @@ type Props = {
 }
 
 export default function PeriodDetailPanel({ period, onClose }: Props) {
-  const { data: activityItems = [] } = useGetFinanceActivity()
-
   const formattedStatus = (period.financeStatus
     ? period.financeStatus.charAt(0).toUpperCase() + period.financeStatus.slice(1).toLowerCase()
     : 'Open') as StatusType
@@ -48,7 +46,7 @@ export default function PeriodDetailPanel({ period, onClose }: Props) {
       title={period.period}
       sectionTitle="Month Details"
       rows={rows}
-      activityItems={activityItems}
+      activityItems={toFinanceActivity([period])}
       onClose={onClose}
     />
   )

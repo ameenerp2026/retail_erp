@@ -1,24 +1,20 @@
-import { RefreshCw, Pencil, Trash2, CheckCircle2 } from "lucide-react";
+import { Pencil, Trash2, CheckCircle2 } from "lucide-react";
 import type { CurrencyRecord } from "@/types/currency";
 
 type Props = {
   currency: CurrencyRecord;
   onEdit: (currency: CurrencyRecord) => void;
   onDelete: (currency: CurrencyRecord) => void;
-  onRefresh: (currency: CurrencyRecord) => void;
   canEdit: boolean;
   canDelete: boolean;
-  canRefresh: boolean;
 };
 
 export default function CurrencyCard({
   currency,
   onEdit,
   onDelete,
-  onRefresh,
   canEdit,
   canDelete,
-  canRefresh,
 }: Props) {
   const { code, name, symbol, exchangeRate, isBase, lastUpdated } = currency;
 
@@ -61,7 +57,7 @@ export default function CurrencyCard({
         </div>
       </div>
 
-      {/* Exchange rate + refresh */}
+      {/* Exchange rate + actions */}
       <div className="flex items-end justify-between">
         <div>
           <p className="text-[11px] text-[#94A3B8] leading-4">
@@ -73,16 +69,6 @@ export default function CurrencyCard({
         </div>
 
         <div className="flex items-center gap-1">
-          {canRefresh && (
-            <button
-              onClick={() => onRefresh(currency)}
-              title="Refresh rate"
-              className="p-1.5 rounded-lg text-slate-400 hover:text-[#21B6A8] hover:bg-slate-50 transition"
-            >
-              <RefreshCw size={14} />
-            </button>
-          )}
-
           {canEdit && (
             <button
               onClick={() => onEdit(currency)}

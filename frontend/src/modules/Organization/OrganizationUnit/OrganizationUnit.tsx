@@ -7,6 +7,7 @@ import { OrgUnitForm } from "./components/OrgUnitForm";
 import { DeleteConfirmForm } from "../components/DeleteConfirmForm";
 import { OrgUnitFormData } from "@/components/forms/validate.schema";
 import apiClient from "../../../services/apiClient";
+import { getApiErrorMessage } from "@/utils/apiError";
 import { exportToPDF, exportToCSV, ExportColumn } from "@/utils/exportData";
 import toast from "react-hot-toast";
 import { useAuth } from "@/context/useAuth";
@@ -102,8 +103,6 @@ function OrganizationUnitContent() {
     });
   }, [units, searchTerm, statusFilter]);
 
-  // exportToPDF(filteredUnits, orgUnitColumns, { filename: 'org-units.pdf', title: 'Org Units' })
-
   // Resetting to the first page happens in the input handlers below instead of
   // an effect, to avoid cascading renders.
   const updateSearchTerm = (value: string) => {
@@ -167,7 +166,6 @@ function OrganizationUnitContent() {
           `/api/organizationUnit/org-unit/${editingUnit.id}`,
           data,
         );
-        // toast.error("Failed to save");
       } else {
         await apiClient.post("/api/organizationUnit/org-unit", data);
       }
@@ -175,8 +173,8 @@ function OrganizationUnitContent() {
       toast.success(`Org unit ${isEdit ? "updated" : "created"} successfully!`);
       setIsModalOpen(false);
       setEditingUnit(null);
-    } catch {
-      toast.error(`Failed to ${isEdit ? "update" : "create"} org unit`);
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, `Failed to ${isEdit ? "update" : "create"} org unit`));
     } finally {
       setLoading(false);
     }
@@ -205,8 +203,7 @@ function OrganizationUnitContent() {
       setDeleteModalOpen(false);
       setUnitToDelete(null);
     } catch (error) {
-      console.error(error);
-      toast.error("Failed to delete org unit");
+      toast.error(getApiErrorMessage(error, "Failed to delete org unit"));
     } finally {
       setLoading(false);
     }

@@ -5,8 +5,10 @@ import { audit } from "../../../utils/admin/securities/audit.utils.js";
 import {httpError} from "../../../utils/httpError.js";
 import { parseCreateInput, parseId, parseMoveInput, parseUpdateInput } from "../../../validations/Inventory/productSetup/productHierarchy.validation.js";
 import {getUserOrganizationGroupId} from "../../../utils/admin/auth/organization.js";   
+import { toAppError } from "../../../utils/apiError.js";
 
-const handleError = (error: any, res: Response) => {
+const handleError = (cause: unknown, res: Response) => {
+  const error = toAppError(cause);
   if (error.code === "P2002") {
     return res.status(409).json({ message: "Code already exists at this level" });
   }

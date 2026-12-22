@@ -1,8 +1,8 @@
-import { Role, RoleType } from '@prisma/client'
+import type { RoleType } from '@prisma/client'
 
 
 
-const PRIORITY :Record<RoleType, number> = {
+export const PRIORITY :Record<RoleType, number> = {
      STANDARD: 1,
   MANAGER: 2,
   ADMIN: 3,

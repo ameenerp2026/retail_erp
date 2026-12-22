@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
+import { getAdminEmail } from "./firstAdmin.seed.js";
 
 export async function seedAdminUser(prisma: PrismaClient): Promise<void> {
   const organizationGroup = await prisma.organizationGroup.findFirst();
@@ -20,12 +21,12 @@ export async function seedAdminUser(prisma: PrismaClient): Promise<void> {
 
   const adminUser = await prisma.user.findUnique({
     where: {
-      email: "admin@streamys.in",
+      email: getAdminEmail(),
     },
   });
 
   if (!adminUser) {
-    throw new Error("Global admin user admin@streamys.in not found.");
+    throw new Error(`Global admin user ${getAdminEmail()} not found.`);
   }
 
   const existingAdminRole = await prisma.userRole.findFirst({

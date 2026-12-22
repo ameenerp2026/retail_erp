@@ -9,7 +9,8 @@ import {
   type businessLocationFormData,
 } from '../../../../components/forms/validate.schema'
 import { useOrganizationUnits } from '../../../../hooks/admin/organization/useOrganizationUnits'
-import { getCountries, getStates, getCities } from '@/services/location.service'
+import { getCountries, getStates, useCities } from '@/services/location.service'
+import { getApiErrorMessage } from '@/utils/apiError'
 import type { BusinessLocationRow } from '../../../../types/admin/organization/businessLocation'
 import {useGSTINs} from '../../../../hooks/admin/organization/useGSTIN'
 import {
@@ -147,8 +148,6 @@ function BusinessLocationForm(
   })
 }, [location, reset])
 
-  console.log('🔥 BusinessLocationForm rendered')
-
 const isEditMode = !!location
 
 const createMutation =
@@ -176,7 +175,7 @@ const gstinOptions = gstins.map((gstin: { id: number; gstin: string }) => ({
   value: String(gstin.id),
 }))
   const states = country ? getStates(country) : []
-  const cities = country && state ? getCities(country, state) : []
+  const cities = useCities(country, state)
 
   const { data: organizationUnits = [] } = useOrganizationUnits()
 
@@ -184,10 +183,6 @@ const gstinOptions = gstins.map((gstin: { id: number; gstin: string }) => ({
     label: unit.organizationUnit,
     value: String(unit.id),
   }))
-
-console.log('gstins',gstins)
-console.log("🔥🔥🔥 BUSINESS LOCATION FORM EXECUTED 🔥🔥🔥");
-
 
 const onSave = async (
   data: businessLocationFormData
@@ -216,21 +211,12 @@ const onSave = async (
     onSaved?.(data)
 
   } catch (error) {
-    console.error(
-      'Business location save failed:',
-      error
-    )
-
-    toast.error(
-      (error as { response?: { data?: { message?: string } } })?.response
-        ?.data?.message ||
-      'Failed to save business location'
-    )
+    toast.error(getApiErrorMessage(error, 'Failed to save business location'))
   }
 }
   return (
     <form
-      onSubmit={handleSubmit(onSave, (formErrors) => console.log(formErrors))}
+      onSubmit={handleSubmit(onSave)}
       className="page-shell"
     >
       {/* Header */}

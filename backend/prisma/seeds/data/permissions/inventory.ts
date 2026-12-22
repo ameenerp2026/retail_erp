@@ -50,4 +50,46 @@ export const inventoryPermissions: PermissionSeed[] = [
     "screen": "Tax Configuration",
     "description": "Edit and activate or deactivate tax configuration"
   },
+  {
+    "code": "HIERARCHY_VIEW",
+    "name": "View Product Hierarchy",
+    "module": "Inventory",
+    "screen": "Product Hierarchy",
+    "description": "View product hierarchy"
+  },
+  {
+    "code": "HIERARCHY_CREATE",
+    "name": "Create Product Hierarchy",
+    "module": "Inventory",
+    "screen": "Product Hierarchy",
+    "description": "Create product hierarchy"
+  },
+  {
+    "code": "HIERARCHY_EDIT",
+    "name": "Edit Product Hierarchy",
+    "module": "Inventory",
+    "screen": "Product Hierarchy",
+    "description": "Edit product hierarchy"
+  },
+  {
+    "code": "ATTRIBUTE_VIEW",
+    "name": "View Product Attributes",
+    "module": "Inventory",
+    "screen": "Product Attributes",
+    "description": "View product attributes"
+  },
+  {
+    "code": "ATTRIBUTE_CREATE",
+    "name": "Create Product Attributes",
+    "module": "Inventory",
+    "screen": "Product Attributes",
+    "description": "Create product attributes"
+  },
+  {
+    "code": "ATTRIBUTE_EDIT",
+    "name": "Edit Product Attributes",
+    "module": "Inventory",
+    "screen": "Product Attributes",
+    "description": "Edit product attributes"
+  },
 ];

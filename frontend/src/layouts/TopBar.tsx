@@ -1,16 +1,10 @@
-import {
-  Search,
-  Bell,
-  Menu,
-  ChevronRight,
-  Plus,
-  Moon,
-  ChevronDown,
-} from "lucide-react";
+import { ChevronRight, LogOut, Menu } from "lucide-react";
 import type { Ref } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { MODULE_ROUTES } from "@/config/navigationConfig";
 import { PRODUCT_SETUP_TABS } from "@/config/productSetupTabs";
+import { useAuth } from "@/context/useAuth";
+import { initialsOf } from "@/utils/initials";
 
 type TopbarProps = {
   menuButtonRef?: Ref<HTMLButtonElement>;
@@ -19,6 +13,7 @@ type TopbarProps = {
 
 function Topbar({ menuButtonRef, onMenuClick }: TopbarProps) {
   const location = useLocation();
+  const { user, logout } = useAuth();
   const isInventory = location.pathname.startsWith("/inventory");
   const isProductSetup = location.pathname.startsWith(
     "/inventory/product-setup",
@@ -32,7 +27,7 @@ function Topbar({ menuButtonRef, onMenuClick }: TopbarProps) {
   const currentSubTab = PRODUCT_SETUP_TABS.find((t) =>
     location.pathname.endsWith(`/${t.key}`),
   );
-  const currentSubTabLabel = currentSubTab?.label ?? "Products";
+  const currentSubTabLabel = currentSubTab?.label ?? "Hierarchy";
 
   // Determine current inventory section title if on another inventory page
   const currentInventoryTab = activeModule?.tabs?.find((t) =>
@@ -72,7 +67,7 @@ function Topbar({ menuButtonRef, onMenuClick }: TopbarProps) {
                 {isProductSetup ? (
                   <>
                     <Link
-                      to="/inventory/product-setup/products"
+                      to="/inventory/product-setup"
                       className="text-[#155DFC] hover:underline"
                     >
                       Product Setup
@@ -99,59 +94,21 @@ function Topbar({ menuButtonRef, onMenuClick }: TopbarProps) {
           </nav>
         </div>
 
-        {/* Right: Search, Quick Create, Theme, Notifications, Profile */}
-        <div className="flex items-center gap-2 sm:gap-3">
-          {/* Search */}
-          <div className="relative flex items-center">
-            <Search
-              size={14}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
-            />
-            <input
-              type="text"
-              placeholder="Search modules, records..."
-              className="h-9 w-36 sm:w-48 md:w-60 rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-3 text-xs text-slate-700 placeholder:text-slate-400 outline-none focus:border-[#155DFC] focus:bg-white focus:ring-1 focus:ring-[#155DFC]"
-            />
-          </div>
-
-          {/* Quick Create */}
+        {/* Right: signed-in user */}
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0B2A6B] text-[10px] font-bold text-white">
+            {initialsOf(user?.name)}
+          </span>
+          <span className="hidden text-xs font-semibold text-slate-700 sm:inline">
+            {user?.name}
+          </span>
           <button
             type="button"
-            className="flex h-9 items-center gap-1.5 rounded-lg bg-[#043793] px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-[#032d76]"
+            onClick={logout}
+            className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
           >
-            <Plus size={15} />
-            <span className="hidden sm:inline">Quick Create</span>
-          </button>
-
-          {/* Theme Toggle */}
-          <button
-            type="button"
-            aria-label="Toggle theme"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100"
-          >
-            <Moon size={16} />
-          </button>
-
-          {/* Notifications */}
-          <button
-            type="button"
-            className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100"
-            aria-label="Notifications"
-          >
-            <Bell size={16} />
-            <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-red-500 ring-2 ring-white" />
-          </button>
-
-          {/* Admin Profile */}
-          <button
-            type="button"
-            className="flex h-9 items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-          >
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#0B2A6B] text-[10px] font-bold text-white">
-              AD
-            </span>
-            <span className="hidden sm:inline">Admin</span>
-            <ChevronDown size={13} className="text-slate-400" />
+            <LogOut size={14} />
+            <span className="hidden sm:inline">Log out</span>
           </button>
         </div>
       </div>
@@ -173,6 +130,9 @@ function Topbar({ menuButtonRef, onMenuClick }: TopbarProps) {
                 }
               >
                 {tab.label}
+                {tab.comingSoon && (
+                  <span className="ml-1.5 text-[10px] text-slate-400">Soon</span>
+                )}
               </NavLink>
             ))}
           </div>

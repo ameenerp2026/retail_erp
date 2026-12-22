@@ -1,125 +1,91 @@
-import prisma  from '../../../config/prisma.js'
+import type { Prisma } from '@prisma/client'
+import prisma from '../../../config/prisma.js'
+import { httpError } from '../../../utils/httpError.js'
+import { lockInTransaction } from '../../../utils/advisoryLock.js'
+import type { CurrencyInput } from '../../../validations/admin/finance.validation.js'
 
-type CurrencyInput = {
-  code: string
-  name: string
-  symbol: string
-  exchangeRate: number
-  isBase: boolean
+const findCurrency = async (id: number) => {
+  const currency = await prisma.currency.findFirst({ where: { id, deletedAt: null } })
+  if (!currency) throw httpError(404, 'Currency not found', { code: 'NOT_FOUND' })
+  return currency
 }
 
+// Only one base currency is allowed at a time
+const clearOtherBase = async (tx: Prisma.TransactionClient, keepId?: number) => {
+  await lockInTransaction(tx, 'finance.base_currency')
+  await tx.currency.updateMany({
+    where: { isBase: true, ...(keepId ? { NOT: { id: keepId } } : {}) },
+    data: { isBase: false },
+  })
+}
+
+const toData = (input: CurrencyInput) => ({
+  currencyCode: input.code,
+  currencyName: input.name,
+  symbol: input.symbol,
+  exchangeRate: input.exchangeRate,
+  isBase: input.isBase,
+})
+
 export const currencyService = {
-  getCurrencies: async () => {
-    return prisma.currency.findMany({
+  getCurrencies: async () =>
+    prisma.currency.findMany({
       where: { deletedAt: null },
       orderBy: [{ isBase: 'desc' }, { currencyCode: 'asc' }],
-    })
-  },
+    }),
 
-  createCurrency: async (body: CurrencyInput, userId?: number) => {
-    return prisma.$transaction(async (tx) => {
-      // only one base currency allowed at a time
-      if (body.isBase) {
-        await tx.currency.updateMany({
-          where: { isBase: true, deletedAt: null },
-          data: { isBase: false },
-        })
-      }
+  createCurrency: async (input: CurrencyInput, userId: number) =>
+    prisma.$transaction(async (tx) => {
+      if (input.isBase) await clearOtherBase(tx)
 
-      return tx.currency.create({
-        data: {
-          currencyCode: body.code.trim().toUpperCase(),
-          currencyName: body.name.trim(),
-          symbol: body.symbol.trim(),
-          exchangeRate: body.exchangeRate,
-          isBase: body.isBase,
-          createdBy: userId ?? null,
-        },
+      // Currency codes are fixed, so adding a deleted one again brings it back
+      const deleted = await tx.currency.findFirst({
+        where: { currencyCode: input.code, deletedAt: { not: null } },
+        select: { id: true },
       })
-    })
-  },
-
-  updateCurrency: async (id: number, body: CurrencyInput, userId?: number) => {
-    const existing = await prisma.currency.findUnique({ where: { id } })
-    if (!existing || existing.deletedAt) {
-      const err: any = new Error('Currency not found')
-      err.code = 'NOT_FOUND'
-      throw err
-    }
-
-    return prisma.$transaction(async (tx) => {
-      if (body.isBase) {
-        await tx.currency.updateMany({
-          where: { isBase: true, deletedAt: null, NOT: { id } },
-          data: { isBase: false },
+      if (deleted) {
+        return tx.currency.update({
+          where: { id: deleted.id },
+          data: {
+            ...toData(input), status: 'active', deletedAt: null, deletedBy: null, updatedBy: userId,
+          },
         })
       }
+      return tx.currency.create({ data: { ...toData(input), createdBy: userId } })
+    }),
 
+  updateCurrency: async (id: number, input: CurrencyInput, userId: number) => {
+    const existing = await findCurrency(id)
+    if (existing.isBase && !input.isBase) {
+      throw httpError(409, 'Set another currency as base first.', { code: 'IS_BASE_CURRENCY' })
+    }
+    return prisma.$transaction(async (tx) => {
+      if (input.isBase) await clearOtherBase(tx, id)
       return tx.currency.update({
         where: { id },
-        data: {
-          currencyCode: body.code.trim().toUpperCase(),
-          currencyName: body.name.trim(),
-          symbol: body.symbol.trim(),
-          exchangeRate: body.exchangeRate,
-          isBase: body.isBase,
-          updatedBy: userId ?? null,
-        },
+        data: { ...toData(input), updatedBy: userId },
       })
     })
   },
 
-  deleteCurrency: async (id: number, userId?: number) => {
-    const existing = await prisma.currency.findUnique({ where: { id } })
-    if (!existing || existing.deletedAt) {
-      const err: any = new Error('Currency not found')
-      err.code = 'NOT_FOUND'
-      throw err
-    }
-
+  deleteCurrency: async (id: number, userId: number) => {
+    const existing = await findCurrency(id)
     if (existing.isBase) {
-      const err: any = new Error('The base currency cannot be deleted. Set another currency as base first.')
-      err.code = 'IS_BASE_CURRENCY'
-      throw err
+      throw httpError(
+        409,
+        'The base currency cannot be deleted. Set another currency as base first.',
+        { code: 'IS_BASE_CURRENCY' },
+      )
     }
-
-    // block delete if ledgers still reference this currency
-    const linkedLedgerCount = await prisma.ledger.count({
-      where: { currencyId: id },
-    })
-    if (linkedLedgerCount > 0) {
-      const err: any = new Error('Currency linked with ledgers. Only deactivation allowed.')
-      err.code = 'HAS_LINKED_LEDGERS'
-      throw err
+    const linkedLedgers = await prisma.ledger.count({ where: { currencyId: id, deletedAt: null } })
+    if (linkedLedgers > 0) {
+      throw httpError(409, 'Currency linked with ledgers. Only deactivation allowed.', {
+        code: 'HAS_LINKED_LEDGERS',
+      })
     }
-
     return prisma.currency.update({
       where: { id },
-      data: {
-        deletedAt: new Date(),
-        deletedBy: userId ?? null,
-        status: 'inactive',
-      },
-    })
-  },
-
-  // Placeholder — no external FX rate provider wired up yet.
-  // For now this just re-saves the current rate and bumps updatedAt so the UI reflects a "refresh" action.
-  // Replace the exchangeRate value below once a real FX API (e.g. exchangerate.host, Open Exchange Rates) is integrated.
-  refreshRate: async (id: number, userId?: number) => {
-    const existing = await prisma.currency.findUnique({ where: { id } })
-    if (!existing || existing.deletedAt) {
-      const err: any = new Error('Currency not found')
-      err.code = 'NOT_FOUND'
-      throw err
-    }
-
-    return prisma.currency.update({
-      where: { id },
-      data: {
-        updatedBy: userId ?? null,
-        // exchangeRate: <fetched live rate>,  // TODO once FX provider is wired up
-      },
+      data: { deletedAt: new Date(), deletedBy: userId, status: 'inactive' },
     })
   },
 }

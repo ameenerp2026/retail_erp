@@ -172,6 +172,8 @@ describe('sessions', () => {
 
     expect((await as(adminA.id).patch(`/api/securities/users/${user.id}/status`, { isActive: false })).status).toBe(200)
     expect((await login()).status).toBe(403)
+    const logged = await prisma.auditLog.findMany({ where: { userId: user.id, module: 'Auth' }, orderBy: { id: 'asc' } })
+    expect(logged.map((entry) => entry.action)).toEqual(['LOGIN_SUCCESS', 'LOGIN_FAILED'])
     expect((await as(user.id).get('/api/finance/ledgers')).status).toBe(401)
   })
 
@@ -219,11 +221,14 @@ describe('organization isolation', () => {
   it('blocks creating or moving records into another organization', async () => {
     const a = as(adminA.id)
     const ledger = { ledgerName: `${tag}-new`, accountClassId: accountClass.id, accountGroupId: accountGroup.id, balanceType: 'debit' }
-    const unit = { name: 'x', type: 'x', gstin: 'x', manager: 'x', state: 'x', address: 'x', group: B.group.id }
+    const location = { locationName: 'Shop', parentOrganizationUnitId: A.unit.id, locationType: 'STORE', businessCategory: 'RETAIL', addressLine1: '1 Main Road', city: 'Chennai', state: 'TN', country: 'IN', pinCode: '600001', contactPerson: 'x', registrationType: 'REGULAR' }
+    const unit = { name: 'Branch', type: 'Branch', gstin: '33ABCDE1234F1Z5', manager: 'x', state: 'TN', address: 'x', group: B.group.id }
     expect((await a.post('/api/finance/ledgers', { ...ledger, organizationUnitId: B.unit.id })).status).toBe(403)
     expect((await a.post('/api/finance/ledgers', { ...ledger, organizationUnitId: A.unit.id })).status).toBe(201)
     expect((await a.post('/api/gstManagement/gst', { gstin: 'x', state: 'x', registrationType: 'REGULAR', organizationUnit: { connect: { id: B.unit.id } } })).status).toBe(403)
-    expect((await a.post('/api/organization/businessLocation', { parentOrganizationUnitId: A.unit.id, linkedGSTINId: gstinB.id })).status).toBe(403)
+    expect((await a.post('/api/organization/businessLocation', { ...location, linkedGSTINId: gstinB.id })).status).toBe(403)
+    expect((await a.post('/api/organization/businessLocation', { ...location, linkedGSTINId: gstinB.id, pinCode: '1', locationType: 'SHOP' })).status).toBe(422)
+    expect((await a.post('/api/organizationUnit/org-unit', { ...unit, group: A.group.id, gstin: 'x' })).status).toBe(422)
     expect((await a.post('/api/organizationUnit/org-unit', unit)).status).toBe(403)
     expect((await a.put(`/api/organizationUnit/org-unit/${A.unit.id}`, unit)).status).toBe(403)
   })

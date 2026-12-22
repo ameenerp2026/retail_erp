@@ -1,34 +1,25 @@
-import type { SubGroup,CreateAccountGroupRequest, AccountGroupRow} from '@/types/accountGroup'
-import { MOCK_ACCOUNT_GROUPS } from '@/mocks/accountGroupMocks'
+import type { AccountGroupRow, CreateAccountGroupRequest, SubGroup } from '@/types/accountGroup'
 import apiClient from '@/services/apiClient'
-import { fromMockOrApi } from '@/services/dataSource'
-import { groups } from '@/mocks/accountGroupSubgroupMocks'
+
+const API_BASE = '/api/finance/account-groups'
+
+type Envelope<T> = { success: boolean; data: T }
 
 export const accountGroupService = {
-  getAll: () =>
-  fromMockOrApi(MOCK_ACCOUNT_GROUPS, () =>
-    apiClient.get<{ success: boolean; data: AccountGroupRow[] }>('/api/finance/account-groups')
-      .then((res) => res.data.data)  // ← unwrap: res.data is the envelope, res.data.data is the array
-  ),
+  getAll: () => apiClient.get<Envelope<AccountGroupRow[]>>(API_BASE).then((res) => res.data.data),
+
   getActiveGroups: () =>
     apiClient
-    .get<{ success: boolean; data: AccountGroupRow[] }>('/api/finance/account-groups?status=active')
-    .then((res) => res.data.data),  // ← unwrap: res.data is the envelope, res.data.data is the array
-  
-  getGroups: () =>
-  fromMockOrApi(groups, () =>
+      .get<Envelope<AccountGroupRow[]>>(`${API_BASE}?status=active`)
+      .then((res) => res.data.data),
+
+  getGroups: () => apiClient.get(`${API_BASE}/groups`).then((res) => res.data.data),
+
+  getSubGroups: (groupId: number) =>
     apiClient
-      .get('/api/finance/account-groups/groups')
-      .then((res) => res.data.data)
-  ),
- getSubGroups: (groupId: number) =>
-  fromMockOrApi<SubGroup[]>([], () =>
-    apiClient
-      .get('/api/finance/account-groups/sub-groups/' + groupId)
-      .then((res) => res.data.data)
-  ),
+      .get<Envelope<SubGroup[]>>(`${API_BASE}/sub-groups/${groupId}`)
+      .then((res) => res.data.data),
+
   create: (payload: CreateAccountGroupRequest) =>
-  apiClient
-    .post("/api/finance/account-groups", payload)
-    .then((res) => res.data),
+    apiClient.post(API_BASE, payload).then((res) => res.data),
 }

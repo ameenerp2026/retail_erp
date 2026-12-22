@@ -90,14 +90,9 @@ function LoginForm() {
             className="mb-3 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-[#043793] focus:ring-2 focus:ring-[#043793]/15"
           />
 
-          <div className="mb-5 flex justify-end">
-            <a
-              href="/forgot-password"
-              className="text-sm font-medium text-[#043793] transition-colors hover:underline"
-            >
-              Forgot Password?
-            </a>
-          </div>
+          <p className="mb-5 text-right text-xs text-slate-500">
+            Forgot your password? Ask your administrator to reset it.
+          </p>
 
           <button
             type="submit"

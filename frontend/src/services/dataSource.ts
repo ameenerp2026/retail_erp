@@ -5,14 +5,11 @@ function delay(ms: number) {
 }
 
 /**
- * Single switch used by every service.
- * - Mock mode: return local mock data (optional short delay to mimic network)
- * - API mode: call the provided API function
+ * For screens that have no backend yet: sample data in preview mode
+ * (VITE_USE_MOCKS=true, development only), the API otherwise.
  *
- * If API mode fails (e.g. the backend route is not implemented yet), fall back
- * to the mock data so screens keep working instead of rendering empty tables.
- *
- * Pages/components should only call services — never import `@/mocks/*` directly.
+ * A failed API call is never replaced with sample data. Services with a
+ * working API call it directly instead of using this.
  */
 export async function fromMockOrApi<T>(
   mockData: T | (() => T | Promise<T>),
@@ -25,15 +22,5 @@ export async function fromMockOrApi<T>(
       : mockData
   }
 
-  if (env.useMocks) return mock()
-
-  try {
-    return await apiCall()
-  } catch (error) {
-    console.warn(
-      '[dataSource] API request failed; falling back to mock data.',
-      error
-    )
-    return mock()
-  }
+  return env.useMocks ? mock() : apiCall()
 }

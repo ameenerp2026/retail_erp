@@ -4,6 +4,7 @@ import { audit } from "../admin/securities/audit.utils.js";
 import { buildTemplate } from "./buildTemplate.js";
 import { runImport } from "./runImport.js";
 import type { ImportDefinition } from "./import.types.js";
+import { toAppError } from "../apiError.js";
 
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -14,15 +15,16 @@ type AuditOptions = {
   failureAction: Parameters<typeof audit>[2];
 };
 
-const sendImportError = (error: any, res: Response, uniqueColumn: string) => {
+const sendImportError = (cause: unknown, res: Response, uniqueColumn: string) => {
+  const error = toAppError(cause);
   // Someone saved the same value between our check and our save
-  if (error?.code === "P2002") {
+  if (error.code === "P2002") {
     return res.status(409).json({ message: `${uniqueColumn} already exists. Nothing was imported.` });
   }
-  if (error?.status) {
+  if (error.status) {
     return res.status(error.status).json({
       message: error.message,
-      ...(error.errors?.length ? { errors: error.errors } : {}),
+      ...(Array.isArray(error.errors) && error.errors.length ? { errors: error.errors } : {}),
     });
   }
   console.error(error);
@@ -38,7 +40,7 @@ export const createImportHandler =
         return res.status(400).json({ message: "Upload an .xlsx file in the 'file' field" });
       }
 
-      const result = await runImport(definition, req.file.buffer, (req as any).user.id);
+      const result = await runImport(definition, req.file.buffer, req.user!.id);
 
       await audit(
         req as AuthRequest,

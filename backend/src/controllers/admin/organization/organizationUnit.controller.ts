@@ -9,6 +9,8 @@ import {
 import { AuthRequest } from "../../../middleware/auth.middleware.js";
 import { createAuditLog } from "../../../services/admin/userLogs.service.js";
 
+import { organizationUnitSchema } from "../../../validations/admin/organizationUnit.validation.js";
+import { parseInput, sendError, toAppError } from "../../../utils/apiError.js";
 
 const logOrgUnitAction = async (
   req: AuthRequest,
@@ -39,7 +41,7 @@ export const createOrgUnitController = async (
   res: Response
 ) => {
   try {
-    const result = await createOrganizationUnit(req.body, (req as AuthRequest).user!.id);
+    const result = await createOrganizationUnit(parseInput(organizationUnitSchema, req.body), req.user!.id);
 
 
      await logOrgUnitAction(
@@ -52,11 +54,8 @@ export const createOrgUnitController = async (
       message: "Organization unit saved successfully",
       data: result,
     });
-  } catch (error: any) {
-    if (error?.status) {
-      return res.status(error.status).json({ message: error.message });
-    }
-    console.error(error);
+  } catch (error) {
+    if (toAppError(error).status) return sendError(res, error);
       await logOrgUnitAction(
       req,
       "Organization Unit",
@@ -66,41 +65,17 @@ export const createOrgUnitController = async (
       "ERROR"
     );
 
-    return res.status(500).json({
-      message: "Failed to save organization unit",
-      error: error instanceof Error ? error.message : error,
-    });
+    return sendError(res, error);
   }
 };
 
 
-export const getOrgUnitController = async (
-  req: AuthRequest,
-  res: Response
-): Promise<void> => {
+export const getOrgUnitController = async (req: Request, res: Response) => {
   try {
-    if (!req.user) {
-      res.status(401).json({
-        message: "Authentication required",
-      });
-      return;
-    }
-
-    const result = await getOrganizationUnit(req.user.id);
-
-    
-
-    res.status(200).json({
-      message: "Organization units fetched successfully",
-      data: result,
-    });
-  } catch (error: any) {
-    console.error("Get organization units error:", error);
-
-    res.status(500).json({
-      message: "Failed to fetch organization units",
-      error: error?.message,
-    });
+    const data = await getOrganizationUnit(req.user!.id);
+    return res.status(200).json({ message: "Organization units fetched successfully", data });
+  } catch (error) {
+    return sendError(res, error);
   }
 };
 
@@ -124,11 +99,8 @@ export const getOrgUnitByIdController = async (
       message: "Organization unit fetched successfully",
       data: result,
     });
-  } catch (error: any) {
-    return res.status(500).json({
-      message: "Failed to fetch organization unit",
-      error: error.message,
-    });
+  } catch (error) {
+    return sendError(res, error);
   }
 };
 
@@ -142,8 +114,8 @@ export const updateOrgUnitController = async (
 
     const result = await updateOrganizationUnit(
       id,
-      req.body,
-      (req as AuthRequest).user!.id
+      parseInput(organizationUnitSchema, req.body),
+      req.user!.id
     );
     await logOrgUnitAction(
       req,
@@ -155,10 +127,8 @@ export const updateOrgUnitController = async (
       message: "Organization unit updated successfully",
       data: result,
     });
-  } catch (error: any) {
-    if (error?.status) {
-      return res.status(error.status).json({ message: error.message });
-    }
+  } catch (error) {
+    if (toAppError(error).status) return sendError(res, error);
  await logOrgUnitAction(
       req,
       "Organization Unit",
@@ -168,10 +138,7 @@ export const updateOrgUnitController = async (
       "ERROR"
     );
 
-    return res.status(500).json({
-      message: "Failed to update organization unit",
-      error: error.message,
-    });
+    return sendError(res, error);
   }
 };
 
@@ -196,7 +163,7 @@ export const deleteOrgUnitController = async (
       message: "Organization unit deleted successfully",
       data: result,
     });
-  } catch (error: any) {
+  } catch (error) {
      await logOrgUnitAction(
       req,
       "Organization Unit",
@@ -205,9 +172,8 @@ export const deleteOrgUnitController = async (
       }`,
       "ERROR"
     );
-    return res.status(500).json({
-      message: "Failed to delete organization unit",
-      error: error.message,
+    return sendError(res, error, {
+      P2003: { status: 409, message: "This organization unit is still in use and cannot be deleted" },
     });
   }
 };

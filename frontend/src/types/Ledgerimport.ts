@@ -33,7 +33,9 @@ export type LedgerImportPreview = {
 
 export type SkippedRow = {
   row: number | null
-  ledgerName: string
+  // Ledger imports send ledgerName, sub ledger imports subLedgerName
+  ledgerName?: string
+  subLedgerName?: string
   errors: string[]
 }
 

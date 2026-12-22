@@ -12,15 +12,17 @@ const logAuthAction = async(
   req: AuthRequest,
   action:string,
   description:string,
-  level: "SUCCESS" | "ERROR" | "WARNING" | "INFO" = "SUCCESS"
+  level: "SUCCESS" | "ERROR" | "WARNING" | "INFO" = "SUCCESS",
+  // No token exists yet during login, so req.user is not set
+  account?: { id: number; email: string }
 ): Promise<void> => {
   try{
     await createAuditLog({
       level,
       action,
       module:'Auth',
-      userId:req.user?.id ?? null,
-      userName : req.user?.email ?? null,
+      userId: account?.id ?? req.user?.id ?? null,
+      userName: account?.email ?? req.user?.email ?? null,
       description,
       ipAddress:req.ip
     })
@@ -75,8 +77,9 @@ export const login = async (req: Request, res: Response) => {
       await logAuthAction(
         req,
         "LOGIN_FAILED",
-        'Invalid password',
-          "ERROR"
+        `Invalid password for: ${user.email}`,
+        "ERROR",
+        user
       );
       return res.status(401).json({
         message: "Invalid email or password",
@@ -89,7 +92,8 @@ export const login = async (req: Request, res: Response) => {
         req,
         "LOGIN_FAILED",
         `Login attempt on deactivated account: ${user.email}`,
-        "WARNING"
+        "WARNING",
+        user
       );
       return res.status(403).json({
         message: "Your account has been deactivated",
@@ -137,7 +141,8 @@ export const login = async (req: Request, res: Response) => {
       req,
       "LOGIN_SUCCESS",
       `User logged in successfully: ${user.email}`,
-      "SUCCESS"
+      "SUCCESS",
+      user
     );
     return res.json({
       message: "Login successful",

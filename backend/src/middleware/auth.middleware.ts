@@ -3,12 +3,16 @@ import jwt from "jsonwebtoken";
 import prisma from "../config/prisma.js";
 import { getJwtSecret } from "../config/jwt.js";
 
-export interface AuthRequest extends Request {
-  user?: {
-    id: number;
-    email: string;
-  };
+export type AuthUser = { id: number; email: string };
+
+declare module "express-serve-static-core" {
+  interface Request {
+    /** Set by authMiddleware */
+    user?: AuthUser;
+  }
 }
+
+export type AuthRequest = Request;
 
 const verifyToken = (token: string): number | null => {
   const secret = getJwtSecret();

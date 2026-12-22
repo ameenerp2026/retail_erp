@@ -1,188 +1,67 @@
-import { Request, Response } from "express";
-import {ledgerService} from "../../../services/admin/finance/Ledger.service.js";
+import type { Request, Response } from "express";
+import { ledgerService } from "../../../services/admin/finance/Ledger.service.js";
+import { parseId, parseInput, sendError } from "../../../utils/apiError.js";
+import { ledgerSchema } from "../../../validations/admin/finance.validation.js";
 
-//Function to create a new ledger
+const KNOWN_ERRORS = {
+  P2002: {
+    status: 409,
+    field: "ledgerName",
+    message: "This ledger name already exists in the selected account class",
+  },
+  P2003: {
+    status: 422,
+    message:
+      "One of the selected references (Account Group, Account Class, Currency, or Org Unit) does not exist",
+  },
+};
+
 export const createLedgerHandler = async (req: Request, res: Response) => {
-  const { ledgerName, accountGroupId, accountClassId, balanceType } = req.body;
-
-  if (!ledgerName?.trim()) {
-    return res.status(422).json({ errors: { ledgerName: ["Ledger Name is required"] } });
-  }
-  if (!accountGroupId) {
-    return res.status(422).json({ errors: { accountGroupId: ["Account Group is required"] } });
-  }
-  if (!accountClassId) {
-    return res.status(422).json({ errors: { accountClassId: ["Account Class is required"] } });
-  }
-  if (!balanceType) {
-    return res.status(422).json({ errors: { balanceType: ["Balance Type is required"] } });
-  }
-
   try {
-    const userId = (req as any).user?.id;
-    const data = await ledgerService.createLedger(req.body, userId);
-
-    return res.status(201).json({
-      success: true,
-      message: "Ledger created successfully",
-      data,
-    });
-  } catch (err: any) {
-    if (err.status) {
-      return res.status(err.status).json({ message: err.message, error: err.message });
-    }
-    if (err.code === "P2002") {
-      return res.status(409).json({
-        errors: { ledgerName: ["This ledger name already exists in the selected account class"] },
-      });
-    }
-    if (err.code === "P2003") {
-      return res.status(422).json({
-        error: "One of the selected references (Account Group, Account Class, Currency, or Org Unit) does not exist",
-      });
-    }
-    console.error(err);
-    return res.status(500).json({ error: "Something went wrong. Please try again." });
-  }
-};
-
-// Function to get all ledgers
-export const getLedgersHandler = async (
-  req: Request,
-  res: Response
-): Promise<void> => {
-  try {
-    const data = await ledgerService.getLedgers((req as any).user.id);
-
-    res.status(200).json({
-      success: true,
-      data,
-    });
+    const data = await ledgerService.createLedger(parseInput(ledgerSchema, req.body), req.user!.id);
+    return res.status(201).json({ success: true, message: "Ledger created successfully", data });
   } catch (error) {
-    console.error(error);
-
-    res.status(500).json({
-      success: false,
-      message: "Failed to fetch ledgers",
-    });
+    return sendError(res, error, KNOWN_ERRORS);
   }
 };
-// Function to get a ledger by ID
-export const getLedgerByIdHandler = async (
-  req: Request,
-  res: Response
-): Promise<void> => {
+
+export const getLedgersHandler = async (req: Request, res: Response) => {
   try {
-    const id = Number(req.params.id);
-
-    const data = await ledgerService.getLedgerById(id, (req as any).user.id);
-
-    if (!data) {
-      res.status(404).json({
-        success: false,
-        message: "Ledger not found",
-      });
-      return;
-    }
-
-    res.status(200).json({
-      success: true,
-      data,
-    });
+    const data = await ledgerService.getLedgers(req.user!.id);
+    return res.status(200).json({ success: true, data });
   } catch (error) {
-    console.error(error);
-
-    res.status(500).json({
-      success: false,
-      message: "Failed to fetch ledger",
-    });
+    return sendError(res, error);
   }
 };
-// Function to update a ledger
+
+export const getLedgerByIdHandler = async (req: Request, res: Response) => {
+  try {
+    const data = await ledgerService.getLedgerById(parseId(req.params.id, "ledger id"), req.user!.id);
+    if (!data) return res.status(404).json({ success: false, message: "Ledger not found" });
+    return res.status(200).json({ success: true, data });
+  } catch (error) {
+    return sendError(res, error);
+  }
+};
+
 export const updateLedgerHandler = async (req: Request, res: Response) => {
-  const { id } = req.params;
-  const { ledgerName, accountClassId, accountGroupId, balanceType, openingBalance, currencyId, organizationUnitId, gstApplicable, status } = req.body;
-
-  if (!ledgerName?.trim()) {
-    return res.status(422).json({
-      errors: { ledgerName: ["Ledger Name is required"] },
-    });
-  }
-  if (!accountGroupId) {
-    return res.status(422).json({
-      errors: { accountGroupId: ["Account Group is required"] },
-    });
-  }
-  if (!accountClassId) {
-    return res.status(422).json({
-      errors: { accountClassId: ["Account Class is required"] },
-    });
-  }
-  if (!balanceType) {
-    return res.status(422).json({
-      errors: { balanceType: ["Balance Type is required"] },
-    });
-  }
   try {
-    const userId = (req as any).user?.id;
     const data = await ledgerService.updateLedger(
-      Number(id),
-      req.body,
-      userId
+      parseId(req.params.id, "ledger id"),
+      parseInput(ledgerSchema, req.body),
+      req.user!.id,
     );
-
-    return res.status(200).json({
-      success: true,
-      message: "Ledger updated successfully",
-      data,
-    });
-  } catch (err: any) {
-    if (err.status) {
-      return res.status(err.status).json({ message: err.message, error: err.message });
-    }
-    if (err.code === "P2025") {
-      // record to update not found
-      return res.status(404).json({ error: "Ledger not found" });
-    }
-    if (err.code === "P2002") {
-      return res.status(409).json({
-        errors: { ledgerName: ["This ledger already exists"] },
-      });
-    }
-    if (err.code === "P2003") {
-      return res.status(422).json({
-        errors: { accountGroupId: ["Selected Account Group does not exist"] },
-      });
-    }
-    console.error(err);
-    return res.status(500).json({ error: "Something went wrong. Please try again." });
+    return res.status(200).json({ success: true, message: "Ledger updated successfully", data });
+  } catch (error) {
+    return sendError(res, error, KNOWN_ERRORS);
   }
 };
 
-// Function to delete a ledger (soft delete)
 export const deleteLedgerHandler = async (req: Request, res: Response) => {
-  const id = Number(req.params.id);
-  if (!id || Number.isNaN(id)) {
-    return res.status(400).json({ error: "Invalid ledger id" });
-  }
- 
   try {
-     const userId = (req as any).user?.id;
-    await ledgerService.deleteLedger(id, userId);
+    await ledgerService.deleteLedger(parseId(req.params.id, "ledger id"), req.user!.id);
     return res.status(200).json({ success: true, message: "Ledger deleted successfully" });
-  } catch (err: any) {
-    if (err.status) {
-      return res.status(err.status).json({ message: err.message, error: err.message });
-    }
-    if (err.code === "NOT_FOUND") {
-      return res.status(404).json({ error: "Ledger not found" });
-    }
-    if (err.code === "P2003") {
-      return res.status(409).json({
-        error: "Cannot delete this ledger — it has related records (e.g. sub-ledgers) depending on it.",
-      });
-    }
-    console.error(err);
-    return res.status(500).json({ error: "Something went wrong. Please try again." });
+  } catch (error) {
+    return sendError(res, error);
   }
 };

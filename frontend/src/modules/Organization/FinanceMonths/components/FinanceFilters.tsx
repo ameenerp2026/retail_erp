@@ -1,11 +1,10 @@
 import { Filter } from 'lucide-react'
 import type { FinanceFilterState } from '../financeFilterState'
 
-const FY_OPTIONS = ['FY 2025-26', 'FY 2024-25', 'FY 2023-24']
-const ORG_OPTIONS = ['RetailShop India', 'RetailShop UAE', 'RetailShop KSA']
 const STATUS_OPTIONS: FinanceFilterState['status'][] = ['All', 'Open', 'Closed', 'Provisional']
 
 type Props = {
+  years: { id: string; name: string }[]
   /** Draft filter values (controlled by the parent) */
   value: FinanceFilterState
   onChange: (next: FinanceFilterState) => void
@@ -16,7 +15,7 @@ type Props = {
 const selectClass =
   'h-10 w-full rounded-xl border border-slate-200 bg-[#F5F7FB] px-3 text-xs text-slate-600 outline-none focus:border-[#043793]/40 focus:ring-2 focus:ring-[#043793]/10'
 
-export default function FinanceFilters({ value, onChange, onApply }: Props) {
+export default function FinanceFilters({ years, value, onChange, onApply }: Props) {
   const set = <K extends keyof FinanceFilterState>(key: K, v: FinanceFilterState[K]) =>
     onChange({ ...value, [key]: v })
 
@@ -30,27 +29,15 @@ export default function FinanceFilters({ value, onChange, onApply }: Props) {
 
         {/* Financial Year */}
         <select
-          value={value.fy}
-          onChange={(e) => set('fy', e.target.value)}
+          aria-label="Accounting year"
+          value={value.yearId}
+          onChange={(e) => set('yearId', e.target.value)}
           className={`${selectClass} lg:w-44`}
         >
-          {FY_OPTIONS.map((fy) => (
-            <option key={fy} value={fy}>
-              {fy}
-            </option>
-          ))}
-        </select>
-
-        {/* Organization */}
-        <select
-          value={value.organization}
-          onChange={(e) => set('organization', e.target.value)}
-          className={`${selectClass} lg:w-48`}
-        >
-          <option value="">Organization</option>
-          {ORG_OPTIONS.map((org) => (
-            <option key={org} value={org}>
-              {org}
+          <option value="">All years</option>
+          {years.map((year) => (
+            <option key={year.id} value={year.id}>
+              {year.name}
             </option>
           ))}
         </select>
@@ -66,6 +53,7 @@ export default function FinanceFilters({ value, onChange, onApply }: Props) {
 
         {/* Status */}
         <select
+          aria-label="Status"
           value={value.status}
           onChange={(e) => set('status', e.target.value as FinanceFilterState['status'])}
           className={`${selectClass} lg:w-40`}

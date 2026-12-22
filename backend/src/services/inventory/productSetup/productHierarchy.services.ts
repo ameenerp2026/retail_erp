@@ -1,5 +1,5 @@
 import prisma from "../../../config/prisma.js";
-import { Prisma, type MasterStatus, type HierarchyLevel } from "@prisma/client";
+import type { MasterStatus, HierarchyLevel } from "@prisma/client";
 import {httpError} from "../../../utils/httpError.js";
 //import {getUserOrganizationGroupId} from "../../../utils/admin/auth/organization.js";
 export  type ProductHierarchyInput = {

@@ -35,23 +35,24 @@ const parseDate = (value: unknown): Date | null => {
   return date;
 };
 
-export const parseTaxConfigInput = (body: any): ParseResult => {
-  const hsnCode = String(body?.hsnCode ?? "").replace(/\s/g, "");
+export const parseTaxConfigInput = (input: unknown): ParseResult => {
+  const body = (input ?? {}) as Record<string, unknown>;
+  const hsnCode = String(body.hsnCode ?? "").replace(/\s/g, "");
   if (!HSN_PATTERN.test(hsnCode)) {
     return { ok: false, field: "hsnCode", error: "HSN/SAC code must be 4, 6 or 8 digits" };
   }
 
-  const taxGroup = body?.taxGroup;
+  const taxGroup = body.taxGroup;
   if (!isTaxGroup(taxGroup)) {
     return { ok: false, field: "taxGroup", error: `Tax group must be one of: ${TAX_GROUPS.join(", ")}` };
   }
 
-  const gstRate = parseRate(body?.gstRate);
+  const gstRate = parseRate(body.gstRate);
   if (gstRate === null) {
     return { ok: false, field: "gstRate", error: "GST rate must be between 0 and 100, with up to 2 decimals" };
   }
 
-  const cessRate = parseRate(body?.cessRate, 0);
+  const cessRate = parseRate(body.cessRate, 0);
   if (cessRate === null) {
     return { ok: false, field: "cessRate", error: "Cess rate must be between 0 and 100, with up to 2 decimals" };
   }
@@ -60,17 +61,17 @@ export const parseTaxConfigInput = (body: any): ParseResult => {
     return { ok: false, field: "gstRate", error: "Exempt tax group must have 0% GST and 0% cess" };
   }
 
-  const effectiveFrom = parseDate(body?.effectiveFrom);
+  const effectiveFrom = parseDate(body.effectiveFrom);
   if (!effectiveFrom) {
     return { ok: false, field: "effectiveFrom", error: "Effective date must be a valid date in YYYY-MM-DD format" };
   }
 
-  const isDefault = body?.isDefault ?? false;
+  const isDefault = body.isDefault ?? false;
   if (typeof isDefault !== "boolean") {
     return { ok: false, field: "isDefault", error: "isDefault must be true or false" };
   }
 
-  const status = body?.status ?? "ACTIVE";
+  const status = body.status ?? "ACTIVE";
   if (status !== "ACTIVE" && status !== "INACTIVE") {
     return { ok: false, field: "status", error: "Status must be ACTIVE or INACTIVE" };
   }

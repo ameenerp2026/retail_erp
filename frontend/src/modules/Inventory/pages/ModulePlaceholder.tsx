@@ -5,7 +5,7 @@ type Props = {
   description?: string
 }
 
-/** Stand-in for Inventory sidebar pages that have no Figma screens yet. */
+/** Stand-in for pages that are not built yet. */
 export default function ModulePlaceholder({ title, description }: Props) {
   return (
     <div className="page-shell">
@@ -21,7 +21,7 @@ export default function ModulePlaceholder({ title, description }: Props) {
         </div>
         <p className="text-sm font-medium text-[#314158]">{title} is coming soon</p>
         <p className="max-w-sm text-center text-xs text-slate-400">
-          This page will follow the Enterprise Inventory Module design once its screens are ready.
+          This feature is not available yet.
         </p>
       </div>
     </div>

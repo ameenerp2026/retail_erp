@@ -85,15 +85,9 @@ export async function updateGstStateHandler(req: Request, res: Response) {
       return res.status(400).json({ error: "Invalid state id." });
     }
 
-    // req.user assumed to be set by your auth middleware — adjust
-    // to however the authenticated user is actually attached on
-    // your req object.
-    const updatedById = (req as any).user?.id;
-    if (!updatedById) {
-      return res.status(401).json({ error: "Unauthorized." });
-    }
+    const updatedById = req.user!.id;
 
-    const { igstEnabled, cgstSgstEnabled, hasSEZ } = req.body;
+    const { igstEnabled, cgstSgstEnabled } = req.body;
 
     const updated = await updateGstState(id, {
       igstEnabled,

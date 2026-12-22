@@ -27,8 +27,6 @@ export interface LinkedStore {
 
 export const getGstStates = async (): Promise<GstStateRow[]> => {
   const response = await apiClient.get("/api/gst-states");
-      console.log("RAW API response:", response.data.data);
-
   return response.data.data;
 };
 

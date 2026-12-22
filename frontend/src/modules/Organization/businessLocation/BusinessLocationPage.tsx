@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Plus, Search, Filter, Download } from "lucide-react";
+import { Plus, Search, Download } from "lucide-react";
 import BusinessLocationForm from "./components/BusinessLocationForm";
 import toast from "react-hot-toast";
 import type { BusinessLocationRow } from "../../../types/admin/organization/businessLocation";
@@ -12,6 +12,7 @@ import {
 import { exportToPDF, ExportColumn } from "@/utils/exportData";
 import { useQueryClient } from "@tanstack/react-query";
 import { deleteBusinessLocation } from "@/services/admin/organization/businessLocation.service";
+import { getApiErrorMessage } from "@/utils/apiError";
 import Can from "@/context/Can";
 
 const ROWS_PER_PAGE = 10;
@@ -84,8 +85,7 @@ const {
       });
       toast.success("Business location deleted successfully");
     } catch (error) {
-      console.error("Delete error:", error);
-      toast.error("Failed to delete business location");
+      toast.error(getApiErrorMessage(error, "Failed to delete business location"));
     }
   };
   if (view === "create") {
@@ -153,13 +153,6 @@ const {
               className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm focus:border-[#043793] focus:outline-none"
             />
           </div>
-          <button
-            type="button"
-            className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
-          >
-            <Filter size={16} />
-            Filters
-          </button>
         </div>
         <button
           type="button"

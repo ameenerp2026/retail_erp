@@ -1,216 +1,93 @@
-import { Request, Response } from "express";
+import type { Request, Response } from "express";
 import * as accountGroupService from "../../../services/admin/finance/AccountGroup.service.js";
+import { parseId, parseInput, sendError } from "../../../utils/apiError.js";
+import { accountGroupSchema } from "../../../validations/admin/finance.validation.js";
 
-/**
- * Get all groups
- */
-export const getGroups = async (
-  req: Request,
-  res: Response
-): Promise<void> => {
+const KNOWN_ERRORS = {
+  P2002: {
+    status: 409,
+    field: "rootGroupName",
+    message: "This account group already exists under the selected group and sub group",
+  },
+};
+
+export const getGroups = async (_req: Request, res: Response) => {
   try {
-    const groups = await accountGroupService.getGroups();
-
-    res.status(200).json({
-      success: true,
-      data: groups,
-    });
+    return res.status(200).json({ success: true, data: await accountGroupService.getGroups() });
   } catch (error) {
-    console.error("Error fetching groups:", error);
-
-    res.status(500).json({
-      success: false,
-      message: "Failed to fetch groups",
-    });
+    return sendError(res, error);
   }
 };
 
-/**
- * Get sub groups by group id
- */
-export const getSubGroups = async (
-  req: Request,
-  res: Response
-): Promise<void> => {
+export const getSubGroups = async (req: Request, res: Response) => {
   try {
-    const groupId = Number(req.params.groupId);
-
-    const subGroups = await accountGroupService.getSubGroups(groupId);
-
-    res.status(200).json({
-      success: true,
-      data: subGroups,
-    });
+    const data = await accountGroupService.getSubGroups(parseId(req.params.groupId, "group id"));
+    return res.status(200).json({ success: true, data });
   } catch (error) {
-    console.error("Error fetching sub groups:", error);
-
-    res.status(500).json({
-      success: false,
-      message: "Failed to fetch sub groups",
-    });
+    return sendError(res, error);
   }
 };
 
-/**
- * Get all account groups
- */
-export const getAccountGroups = async (
-  req: Request,
-  res: Response
-): Promise<void> => {
+export const getAccountGroups = async (_req: Request, res: Response) => {
   try {
     const data = await accountGroupService.getAccountGroups();
-
-    res.status(200).json({
-      success: true,
-      data,
-    });
+    return res.status(200).json({ success: true, data });
   } catch (error) {
-    console.error(error);
-
-    res.status(500).json({
-      success: false,
-      message: "Failed to fetch account groups",
-    });
+    return sendError(res, error);
   }
 };
 
-/**
- * Get account group by id
- */
-export const getAccountGroupById = async (
-  req: Request,
-  res: Response
-): Promise<void> => {
+export const getAccountGroupById = async (req: Request, res: Response) => {
   try {
-    const id = Number(req.params.id);
-
+    const id = parseId(req.params.id, "account group id");
     const data = await accountGroupService.getAccountGroupById(id);
-
-    if (!data) {
-      res.status(404).json({
-        success: false,
-        message: "Account Group not found",
-      });
-      return;
-    }
-
-    res.status(200).json({
-      success: true,
-      data,
-    });
+    if (!data) return res.status(404).json({ success: false, message: "Account Group not found" });
+    return res.status(200).json({ success: true, data });
   } catch (error) {
-    console.error(error);
-
-    res.status(500).json({
-      success: false,
-      message: "Failed to fetch account group",
-    });
+    return sendError(res, error);
   }
 };
 
-/**
- * Create account group
- */
-export const createAccountGroup = async (
-  req: Request,
-  res: Response
-): Promise<void> => {
+export const createAccountGroup = async (req: Request, res: Response) => {
   try {
-    const userId = (req as any).user?.id; // was .id — now matches the JWT payload
-    console.log('req.user:', (req as any).user);
-    console.log('userId being passed:', userId);
-
-    const data = await accountGroupService.createAccountGroup(req.body, userId);
-
-    res.status(201).json({
-      success: true,
-      message: "Account Group created successfully",
-      data,
-    });
+    const input = parseInput(accountGroupSchema, req.body);
+    const data = await accountGroupService.createAccountGroup(input, req.user!.id);
+    return res
+      .status(201)
+      .json({ success: true, message: "Account Group created successfully", data });
   } catch (error) {
-    console.error(error);
-
-    res.status(500).json({
-      success: false,
-      message: "Failed to create account group",
-    });
+    return sendError(res, error, KNOWN_ERRORS);
   }
 };
 
-/**
- * Update account group
- */
-export const updateAccountGroup = async (
-  req: Request,
-  res: Response
-): Promise<void> => {
+export const updateAccountGroup = async (req: Request, res: Response) => {
   try {
-    const id = Number(req.params.id);
-
-    const data = await accountGroupService.updateAccountGroup(id, req.body);
-
-    res.status(200).json({
-      success: true,
-      message: "Account Group updated successfully",
-      data,
-    });
+    const id = parseId(req.params.id, "account group id");
+    const input = parseInput(accountGroupSchema, req.body);
+    const data = await accountGroupService.updateAccountGroup(id, input, req.user!.id);
+    return res
+      .status(200)
+      .json({ success: true, message: "Account Group updated successfully", data });
   } catch (error) {
-    console.error(error);
-
-    res.status(500).json({
-      success: false,
-      message: "Failed to update account group",
-    });
+    return sendError(res, error, KNOWN_ERRORS);
   }
 };
 
-/**
- * Delete account group (Soft Delete)
- */
-export const deleteAccountGroup = async (
-  req: Request,
-  res: Response
-): Promise<void> => {
+export const deleteAccountGroup = async (req: Request, res: Response) => {
   try {
-    const id = Number(req.params.id);
-
-    await accountGroupService.deleteAccountGroup(id);
-
-    res.status(200).json({
-      success: true,
-      message: "Account Group deleted successfully",
-    });
+    const id = parseId(req.params.id, "account group id");
+    await accountGroupService.deleteAccountGroup(id, req.user!.id);
+    return res.status(200).json({ success: true, message: "Account Group deleted successfully" });
   } catch (error) {
-    console.error(error);
-
-    res.status(500).json({
-      success: false,
-      message: "Failed to delete account group",
-    });
+    return sendError(res, error);
   }
 };
 
-/**
- * Get active account groups
- */
-export const getActiveAccountGroups = async (
-  req: Request,
-  res: Response
-): Promise<void> => {
+export const getActiveAccountGroups = async (_req: Request, res: Response) => {
   try {
     const data = await accountGroupService.activeAccountGroups();
-
-    res.status(200).json({
-      success: true,
-      data,
-    });
+    return res.status(200).json({ success: true, data });
   } catch (error) {
-    console.error(error);
-
-    res.status(500).json({
-      success: false,
-      message: "Failed to fetch active account groups",
-    });
+    return sendError(res, error);
   }
 };

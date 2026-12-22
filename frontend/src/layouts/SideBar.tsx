@@ -10,6 +10,7 @@ import {
   Package,
 } from "lucide-react";
 import { useAuth } from "@/context/useAuth";
+import { initialsOf } from "@/utils/initials";
 
 type SidebarProps = {
   open?: boolean;
@@ -94,30 +95,6 @@ const Sidebar = forwardRef<HTMLElement, SidebarProps>(function Sidebar(
 
         <div className="mb-3 h-px bg-[#5B8BC6]/40" />
 
-        {/* Tenant */}
-        <div
-          className={`mb-4 flex w-full items-center rounded-xl border border-[#2B4B8C] bg-[#1A3A7A] shadow-sm transition hover:border-[#3b62b3] ${
-            isCollapsed ? "justify-center p-1" : "justify-between p-3"
-          }`}
-        >
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#4ADE80] text-sm font-bold text-[#0B2A6B]">
-              RS
-            </div>
-            {!isCollapsed && (
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-white">
-                  RetailShop India
-                </p>
-                <p className="text-xs text-[#8FA8D4]">Admin Tenant</p>
-              </div>
-            )}
-          </div>
-          {!isCollapsed && (
-            <ChevronDown size={16} className="text-white/60 shrink-0" />
-          )}
-        </div>
-
         {/* Nav */}
         <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto pb-4 hide-scrollbar">
           {MODULE_ROUTES.map((module) => {
@@ -153,7 +130,7 @@ const Sidebar = forwardRef<HTMLElement, SidebarProps>(function Sidebar(
                     type="button"
                     onClick={() => {
                       if (!isInventoryRoute) {
-                        navigate("/inventory/product-setup/products");
+                        navigate("/inventory/product-setup");
                       }
                       if (!isCollapsed) {
                         setInventoryExpanded((prev) => !prev);
@@ -196,7 +173,7 @@ const Sidebar = forwardRef<HTMLElement, SidebarProps>(function Sidebar(
                         const SubIcon = tab.icon || Package;
                         const toPath =
                           tab.path === "product-setup"
-                            ? "/inventory/product-setup/products"
+                            ? "/inventory/product-setup"
                             : `${module.basePath}/${tab.path}`;
 
                         const isTabActive =
@@ -225,6 +202,11 @@ const Sidebar = forwardRef<HTMLElement, SidebarProps>(function Sidebar(
                               className="shrink-0 opacity-90"
                             />
                             <span className="truncate">{tab.label}</span>
+                            {tab.comingSoon && (
+                              <span className="ml-auto shrink-0 rounded bg-white/15 px-1.5 py-0.5 text-[10px]">
+                                Soon
+                              </span>
+                            )}
                           </NavLink>
                         );
                       })}
@@ -270,16 +252,16 @@ const Sidebar = forwardRef<HTMLElement, SidebarProps>(function Sidebar(
         >
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-[#2B6CB0] to-[#1A4A8A]  text-xs font-bold text-white shadow-sm">
-              AD
+              {initialsOf(user?.name)}
             </div>
 
             {!isCollapsed && (
               <div className="min-w-0">
                 <p className="truncate text-xs font-semibold text-white">
-                  {user?.name || "Admin User"}
+                  {user?.name}
                 </p>
                 <p className="truncate text-[11px] text-[#8FA8D4]">
-                  {user?.email || "admin@streamys.in"}
+                  {user?.email}
                 </p>
               </div>
             )}

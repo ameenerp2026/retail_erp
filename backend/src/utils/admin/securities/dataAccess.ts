@@ -76,12 +76,12 @@ export const accountingYearWhere = (
 
 /**
  * A ledger belongs to its organization unit. A ledger without a unit follows
- * the organization of the user who created it.
+ * the organization of the user who created it. Deleted ledgers are left out.
  */
 export const ledgerWhere = async (
   access: DataAccess,
 ): Promise<Prisma.LedgerWhereInput> => {
-  if (access.isGlobal) return {};
+  if (access.isGlobal) return { deletedAt: null };
 
   const members = await prisma.user.findMany({
     where: { organizationGroupId: { in: access.memberGroupIds } },
@@ -89,6 +89,7 @@ export const ledgerWhere = async (
   });
 
   return {
+    deletedAt: null,
     OR: [
       { organizationUnit: { is: unitWhere(access) } },
       {

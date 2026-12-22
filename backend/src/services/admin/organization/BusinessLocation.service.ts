@@ -8,10 +8,7 @@ import {
   getDataAccess,
   unitWhere,
 } from '../../../utils/admin/securities/dataAccess.js';
-import type {
-  CreateBusinessLocationInput,
-  UpdateBusinessLocationInput,
-} from '../../../types/businessLocation.types.js';
+import type { BusinessLocationInput } from '../../../validations/admin/businessLocation.validation.js';
 
 // Both the parent unit and the linked GSTIN must be within the user's access
 async function assertLinksAllowed(
@@ -25,10 +22,10 @@ async function assertLinksAllowed(
   }
 }
 
-export async function createBusinessLocation(data: CreateBusinessLocationInput, userId: number) {
+export async function createBusinessLocation(data: BusinessLocationInput, userId: number) {
     await assertLinksAllowed(data, userId);
 
-    const businessLocation = await prisma.businessLocation.create({
+    return prisma.businessLocation.create({
         data: {
             locationName: data.locationName,    
         
@@ -109,9 +106,7 @@ export const deleteBusinessLoaction = async (id: number) => {
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === 'P2025'
     ) {
-      const notFoundError: any = new Error('Business location not found')
-      notFoundError.statusCode = 404
-      throw notFoundError
+      throw httpError(404, 'Business location not found or already deleted')
     }
     throw error
   }
@@ -120,7 +115,7 @@ export const deleteBusinessLoaction = async (id: number) => {
 
 export const updateBusinessLocation = async(
     id:number, 
-    data:any,
+    data: BusinessLocationInput,
     userId:number
 )=>{
     await assertLinksAllowed(data, userId);
@@ -181,7 +176,3 @@ export const updateBusinessLocation = async(
        
     })
 }
-
-
-            
-

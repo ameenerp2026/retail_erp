@@ -9,6 +9,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   frontend:
 
@@ -24,9 +27,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
 
-      - run: npm install
+      - run: npm ci
+      - run: npm run lint
       - run: npm run build
+      - run: npm audit --audit-level=high
 
   backend:
 
@@ -36,12 +43,41 @@ jobs:
       run:
         working-directory: backend
 
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: retail_erp_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # Only for the temporary database of this run
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/retail_erp_test
+      JWT_SECRET: ci-only-secret-that-is-not-used-anywhere-else
+      NODE_ENV: test
+
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
 
-      - run: npm install
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
       - run: npm run build
+      - run: npx prisma migrate deploy
+      - run: npx tsx tests/seed.ts
+      - run: npm test
+      - run: npm audit --audit-level=high

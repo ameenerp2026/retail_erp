@@ -1,12 +1,9 @@
 import { Request, Response } from "express";
-import type {
-  CreateBusinessLocationInput,
-  UpdateBusinessLocationInput,
-  
-} from '../../../types/businessLocation.types.js';
 import {createBusinessLocation,getBusinessLocationData,getBusinessLocationById,deleteBusinessLoaction,updateBusinessLocation} from '../../../services/admin/organization/BusinessLocation.service.js'
 import { createAuditLog } from "../../../services/admin/userLogs.service.js";
 import { AuthRequest } from "../../../middleware/auth.middleware.js";
+import { sendError, toAppError, parseInput } from "../../../utils/apiError.js";
+import { businessLocationSchema } from "../../../validations/admin/businessLocation.validation.js";
 
 const logOrgUnitAction = async (
   req: AuthRequest,
@@ -32,21 +29,18 @@ const logOrgUnitAction = async (
   }
 };
 
+const IN_USE = {
+  P2003: { status: 409, message: "This business location is still in use and cannot be deleted" },
+};
+
 export const createBusinessLocationController = async (
   req: Request,
   res: Response
 ) => {
   try {
-    const data = req.body as CreateBusinessLocationInput;
+    const data = parseInput(businessLocationSchema, req.body);
 
-    if (!data) {
-      return res.status(400).json({
-        success: false,
-        message: 'Request body is required',
-      });
-    }
-
-    const location = await createBusinessLocation(data, (req as AuthRequest).user!.id);
+    const location = await createBusinessLocation(data, req.user!.id);
       await logOrgUnitAction(
       req,
       "CREATED BUSINESS_LOCATION",
@@ -57,20 +51,15 @@ export const createBusinessLocationController = async (
       message: 'Business location created successfully',
       data: location,
     });
-  } catch (error: any) {
-    if (error?.status) {
-      return res.status(error.status).json({ message: error.message });
-    }
-    console.error('Create Business Location Error:', error);
+  } catch (error) {
+    if (toAppError(error).status) return sendError(res, error);
  await logOrgUnitAction(
       req,
       "FAILED_TO_CREATE_BUSINESS_LOCATION",
-      `business_location: ${req.body.locationName }`
+      `business_location: ${req.body?.locationName}`,
+      "ERROR"
     );
-    return res.status(500).json({
-      success: false,
-      message: error?.message || 'Failed to create business location',
-    });
+    return sendError(res, error);
   }
 }
 
@@ -79,7 +68,7 @@ export const getBusinessLocationController = async (
   res: Response
 ) => {
    try {
-     const location = await getBusinessLocationData((req as AuthRequest).user!.id);
+     const location = await getBusinessLocationData(req.user!.id);
 
   if (!location) {
       return res.status(404).json({
@@ -92,11 +81,8 @@ export const getBusinessLocationController = async (
       data: location,
     });
   }
-   catch (error: any) {
-    return res.status(500).json({
-      message: "Failed to fetch business locations",
-      error: error.message,
-    });
+   catch (error) {
+    return sendError(res, error);
   }
    
 }
@@ -120,11 +106,8 @@ export const getBusinessLocationByIdController = async (
       message: "Business location fetched successfully",
       data: result,
     });
-  } catch (error: any) {
-    return res.status(500).json({
-      message: "Failed to fetch business location",
-      error: error.message,
-    });
+  } catch (error) {
+    return sendError(res, error);
   }
 };
 
@@ -140,25 +123,20 @@ export const deleteBusinessLocationController = async (
   await logOrgUnitAction(
       req,
       "DELETED_BUSINESS_LOCATION",
-      `business_location: ${req.body.locationName }`
+      `business_location: ${result.locationName}`
     );
     return res.status(200).json({
       message: "Business location deleted successfully",
       data: result,
     });
-  } catch (error: any) {
-    const statusCode = error.statusCode || 500;
+  } catch (error) {
     await logOrgUnitAction(
       req,
       "FAILED_TO_DELETE_BUSINESS_LOCATION",
-      `business_location: ${req.body.locationName }`
+      `business_location id: ${req.params.id}`,
+      "ERROR"
     );
-    return res.status(statusCode).json({
-      message: statusCode === 404
-        ? "Business location not found or already deleted"
-        : "Failed to delete business location",
-      error: error.message,
-    });
+    return sendError(res, error, IN_USE);
   }
 }
 
@@ -172,8 +150,8 @@ export const updateBusinessLocationController = async (
 
     const result = await updateBusinessLocation(
       id,
-      req.body,
-      (req as AuthRequest).user!.id
+      parseInput(businessLocationSchema, req.body),
+      req.user!.id
     );
       await logOrgUnitAction(
       req,
@@ -184,18 +162,14 @@ export const updateBusinessLocationController = async (
       message: "Business location updated successfully",
       data: result,
     });
-  } catch (error: any) {
-    if (error?.status) {
-      return res.status(error.status).json({ message: error.message });
-    }
+  } catch (error) {
+    if (toAppError(error).status) return sendError(res, error);
     await logOrgUnitAction(
       req,
       "FAILED_TO_UPDATE_BUSINESS_LOCATION",
-      `business_location: ${req.body.locationName }`
+      `business_location: ${req.body?.locationName}`,
+      "ERROR"
     );
-    return res.status(500).json({
-      message: "Failed to update business location",
-      error: error.message,
-    });
+    return sendError(res, error);
   }
 };

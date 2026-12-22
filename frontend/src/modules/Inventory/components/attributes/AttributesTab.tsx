@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { Download, Pencil, Plus, Upload, X } from 'lucide-react'
+import { Pencil, Plus, Upload, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import {
   useAddAttributeValue,
@@ -363,14 +363,6 @@ export default function AttributesTab() {
           >
             <Upload size={13} className="text-slate-500" aria-hidden="true" />
             <span>Export</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => toast('Import is coming soon')} // TODO: wire to the import API
-            className="flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
-          >
-            <Download size={13} className="text-slate-500" aria-hidden="true" />
-            <span>Import</span>
           </button>
           <button
             type="button"

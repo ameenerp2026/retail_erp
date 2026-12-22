@@ -1,4 +1,4 @@
-import { Download, RefreshCw, Search } from "lucide-react";
+import { Download, Search } from "lucide-react";
 import GSTStateDetailDrawer from "./components/GSTStateDetailDrawer";
 import SimpleStatCard from "@/components/shared/SimpleStatCard";
 import { useMemo, useState } from "react";
@@ -7,12 +7,24 @@ import { getGSTStateColumns } from "./components/GSTStateColumns";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import ReusableTable from "@/components/shared/ReusableTable";
 import { useAuth } from "@/context/useAuth";
+import toast from "react-hot-toast";
+import { getApiErrorMessage } from "@/utils/apiError";
+import { exportToCSV, type ExportColumn } from "@/utils/exportData";
 import {
   getGstStates,
   getGstStateStats,
   updateGstStateField,
   type GstStateRow,
 } from "@/services/admin/organization/gstState.service";
+
+const EXPORT_COLUMNS: ExportColumn<GSTStateRecord>[] = [
+  { header: "Code", accessor: (s) => s.code },
+  { header: "State", accessor: (s) => s.stateName },
+  { header: "IGST", accessor: (s) => s.igst },
+  { header: "CGST + SGST", accessor: (s) => s.cgstSgst },
+  { header: "SEZ", accessor: (s) => s.sez },
+  { header: "Linked Stores", accessor: (s) => s.linkedGstins },
+];
 
 export default function GSTStateDetails() {
   const { hasPermission } = useAuth();
@@ -85,10 +97,6 @@ export default function GSTStateDetails() {
     setSelectedState(record);
   }
 
-  // function handleLinkedClick(record: GSTStateRecord) {
-  //   console.log("Show linked GSTINs for", record.stateName)
-  // }
-
   // ── Toggle mutation with optimistic update ──────────────────
   const toggleMutation = useMutation({
     mutationFn: (vars: {
@@ -100,8 +108,6 @@ export default function GSTStateDetails() {
     onMutate: async (vars) => {
       await queryClient.cancelQueries({ queryKey: ["gst-states"] });
       const previous = queryClient.getQueryData<GstStateRow[]>(["gst-states"]);
-      console.log("Before update:", previous);
-      console.log("Toggle vars:", vars);
 
       queryClient.setQueryData<GstStateRow[]>(["gst-states"], (old) =>
         old?.map((row) =>
@@ -118,11 +124,11 @@ export default function GSTStateDetails() {
       return { previous }; // for rollback
     },
 
-    onError: (_err, _vars, context) => {
+    onError: (error, _vars, context) => {
       if (context?.previous) {
         queryClient.setQueryData(["gst-states"], context.previous);
       }
-      // show a toast here if you have one
+      toast.error(getApiErrorMessage(error, "Failed to update the state"));
     },
 
     onSettled: () => {
@@ -160,22 +166,12 @@ export default function GSTStateDetails() {
         <div className="page-actions">
           <button
             type="button"
-            className="flex items-center gap-2 rounded-full border border-gray-300 bg-[#F5F7FB] px-3 py-
-2.5 text-sm font-medium text-[#6B7280] sm:px-4"
+            onClick={() => exportToCSV(filteredStates, EXPORT_COLUMNS, "gst-states.csv")}
+            className="flex items-center gap-2 rounded-full border border-gray-300 bg-[#F5F7FB] px-3 py-2.5 text-sm font-medium text-[#6B7280] sm:px-4"
           >
             <Download size={16} />
             <span className="hidden sm:inline">Export</span>
           </button>
-          {hasPermission("GSTIN_MANAGE") && (
-            <button
-              type="button"
-              className="flex items-center gap-2 rounded-full bg-[linear-gradient(#093055,#043793)] px-3 p
-y-2.5 text-sm font-medium text-white sm:px-4"
-            >
-              <RefreshCw size={16} />
-              <span className="hidden sm:inline">Sync GST DB</span>
-            </button>
-          )}
         </div>
       </div>
 

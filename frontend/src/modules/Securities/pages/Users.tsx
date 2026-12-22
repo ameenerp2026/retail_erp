@@ -15,6 +15,8 @@ import ReusableTable from '@/components/shared/ReusableTable'
 import UserFormModal from '../components/Users/UserFormModal'
 import type { AddUserFormData } from '@/components/forms/validate.schema'
 import { useAuth } from '@/context/useAuth'
+import { initialsOf } from '@/utils/initials'
+import { exportToCSV, type ExportColumn } from '@/utils/exportData'
 import {
   getRoles,
 } from '@/services/admin/securities/role.service'
@@ -29,6 +31,15 @@ import {
   updateUserStatus,
   type SecurityUserListItem,
 } from '@/services/admin/securities/user.service'
+
+const EXPORT_COLUMNS: ExportColumn<SecurityUserListItem>[] = [
+  { header: 'Code', accessor: (user) => user.code },
+  { header: 'Name', accessor: (user) => user.name },
+  { header: 'Email', accessor: (user) => user.email },
+  { header: 'Role', accessor: (user) => user.role?.name },
+  { header: 'Org Unit', accessor: (user) => user.orgUnit?.name },
+  { header: 'Active', accessor: (user) => user.isActive },
+]
 
 type UserStatus = 'Active' | 'Inactive'
 const EMPTY_USERS: SecurityUserListItem[] = []
@@ -57,13 +68,6 @@ const AVATAR_PALETTE = [
   "bg-teal-100 text-teal-700",
 ];
 
-function initials(name: string) {
-  const parts = name.trim().split(/\s+/);
-  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase();
-}
-
-
-
 function avatarColor(seed: string) {
   const index =
     seed.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0) %
@@ -87,7 +91,8 @@ export default function Users() {
 
 
   const canView = hasPermission("USER_VIEW");
-  //const canExport = hasPermission("AUDIT_LOG_EXPORT");
+  const canCreate = hasPermission("USER_CREATE");
+  const canEdit = hasPermission("USER_EDIT");
 
   const usersQuery = useQuery({
     queryKey: ['security-users'],
@@ -191,7 +196,7 @@ export default function Users() {
           <div
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${avatarColor(record.name)}`}
           >
-            {initials(record.name)}
+            {initialsOf(record.name)}
           </div>
           <div>
             <div className='text-sm font-semibold text-[#043793]'>{record.name}</div>
@@ -264,11 +269,11 @@ export default function Users() {
         )
       },
     },
-    {
+    ...(!canEdit ? [] : [{
       title: "Actions",
       key: "actions",
-      align: "center",
-      render: (_: unknown, record) => (
+      align: "center" as const,
+      render: (_: unknown, record: SecurityUserListItem) => (
         <div className='flex items-center justify-center gap-3'>
           <button
             type='button'
@@ -295,7 +300,7 @@ export default function Users() {
           </button>
         </div>
       ),
-    },
+    }]),
   ];
 
   if (!canView) {
@@ -324,19 +329,20 @@ export default function Users() {
         <div className='flex items-center gap-3'>
           <button
             type='button'
+            onClick={() => exportToCSV(filteredUsers, EXPORT_COLUMNS, 'users.csv')}
             className='flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50'
           >
             <Download size={15} />
             Export
           </button>
-          <button
+          {canCreate && <button
             type='button'
             onClick={() => setIsAddOpen(true)}
             className='flex items-center gap-2 rounded-lg bg-[#1B2A4A] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#152140]'
           >
             <Plus size={15} />
             Add User
-          </button>
+          </button>}
         </div>
       </div>
 

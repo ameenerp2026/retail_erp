@@ -1,17 +1,26 @@
+import { lazy, type ReactNode } from 'react'
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import { PRODUCT_SETUP_TABS } from '@/config/productSetupTabs'
-import ProductsTab from '../components/products/ProductsTab'
-import HierarchyTab from '../components/hierarchy/HierarchyTab'
-import BrandsTab from '../components/brands/BrandsTab'
-import AttributesTab from '../components/attributes/AttributesTab'
-import UomTab from '../components/uom/UomTab'
-import PricingTab from '../components/pricing/PricingTab'
-import TaxTab from '../components/tax/TaxTab'
-import VendorMappingTab from '../components/vendors/VendorMappingTab'
-import BarcodeTab from '../components/barcode/BarcodeTab'
-import InventoryConfigTab from '../components/config/InventoryConfigTab'
-import ActivityTab from '../components/activity/ActivityTab'
-import KittingTab from '../components/kitting/KittingTab'
+import PreviewScreen from '@/components/shared/PreviewScreen'
+
+const HierarchyTab = lazy(() => import('../components/hierarchy/HierarchyTab'))
+const AttributesTab = lazy(() => import('../components/attributes/AttributesTab'))
+const UomTab = lazy(() => import('../components/uom/UomTab'))
+const TaxTab = lazy(() => import('../components/tax/TaxTab'))
+
+// No backend yet: only shown as design previews
+const ProductsTab = lazy(() => import('../components/products/ProductsTab'))
+const BrandsTab = lazy(() => import('../components/brands/BrandsTab'))
+const PricingTab = lazy(() => import('../components/pricing/PricingTab'))
+const VendorMappingTab = lazy(() => import('../components/vendors/VendorMappingTab'))
+const BarcodeTab = lazy(() => import('../components/barcode/BarcodeTab'))
+const InventoryConfigTab = lazy(() => import('../components/config/InventoryConfigTab'))
+const ActivityTab = lazy(() => import('../components/activity/ActivityTab'))
+const KittingTab = lazy(() => import('../components/kitting/KittingTab'))
+
+const preview = (title: string, screen: ReactNode) => (
+  <PreviewScreen title={title}>{screen}</PreviewScreen>
+)
 
 export default function ProductSetup() {
   return (
@@ -34,6 +43,7 @@ export default function ProductSetup() {
             >
               <Icon size={15} className="shrink-0" />
               <span>{tab.label}</span>
+              {tab.comingSoon && <span className="text-[10px] text-slate-400">Soon</span>}
             </NavLink>
           );
         })}
@@ -42,19 +52,19 @@ export default function ProductSetup() {
       {/* Tab content */}
       <div className="mt-4">
         <Routes>
-          <Route index element={<Navigate to="products" replace />} />
-          <Route path="products" element={<ProductsTab />} />
+          <Route index element={<Navigate to="hierarchy" replace />} />
+          <Route path="products" element={preview('Products', <ProductsTab />)} />
           <Route path="hierarchy" element={<HierarchyTab />} />
-          <Route path="brands" element={<BrandsTab />} />
+          <Route path="brands" element={preview('Brands', <BrandsTab />)} />
           <Route path="attributes" element={<AttributesTab />} />
           <Route path="uom" element={<UomTab />} />
-          <Route path="pricing" element={<PricingTab />} />
+          <Route path="pricing" element={preview('Pricing', <PricingTab />)} />
           <Route path="tax" element={<TaxTab />} />
-          <Route path="vendors" element={<VendorMappingTab />} />
-          <Route path="barcode" element={<BarcodeTab />} />
-          <Route path="inv-config" element={<InventoryConfigTab />} />
-          <Route path="activity" element={<ActivityTab />} />
-          <Route path="kitting" element={<KittingTab />} />
+          <Route path="vendors" element={preview('Vendor Mapping', <VendorMappingTab />)} />
+          <Route path="barcode" element={preview('Barcode', <BarcodeTab />)} />
+          <Route path="inv-config" element={preview('Inventory Configuration', <InventoryConfigTab />)} />
+          <Route path="activity" element={preview('Product Activity', <ActivityTab />)} />
+          <Route path="kitting" element={preview('Kitting & Bundles', <KittingTab />)} />
         </Routes>
       </div>
     </div>
