@@ -915,3 +915,31 @@ model ProductHierarchy{
 
    @@schema("inventory")
 }
+
+model AttributeDefinition {
+  id          Int              @id @default(autoincrement())
+  slot        Int              @unique
+  name        String           @unique
+  values      AttributeValue[]
+  createdById Int
+  updatedById Int?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@schema("inventory")
+}
+
+model AttributeValue {
+  id                    Int                 @id @default(autoincrement())
+  attributeDefinitionId Int
+  attributeDefinition   AttributeDefinition @relation(fields: [attributeDefinitionId], references: [id], onDelete: Restrict)
+  value                 String
+  createdById           Int
+  updatedById           Int?
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  @@unique([attributeDefinitionId, value])
+  @@index([attributeDefinitionId])
+  @@schema("inventory")
+}

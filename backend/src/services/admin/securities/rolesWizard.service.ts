@@ -15,5 +15,3 @@ export interface CreateRoleInput {
     organizationGroupId:number,
     permissionIds:number[]
 }
-
-export const createRole

@@ -54,7 +54,6 @@ async function seed() {
         status: 'ACTIVE',
       },
       create: {
-        id: 1,
         shortName: 'TEST',
         financialYear: '2026-2027',
         currency: 'INR',
