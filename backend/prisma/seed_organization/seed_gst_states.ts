@@ -13,12 +13,14 @@ import type { PrismaClient } from "@prisma/client";
  * SEZ-registered BusinessLocation in that state, not a static fact about
  * the state, so update this after location data is seeded.
  */
+const UT_WITHOUT_LEGISLATURE_CODES = new Set(["04", "26", "31", "35", "38"]);
+
 const GST_STATES: {
   code: string;
   isoCode: string;
   name: string;
 }[] = [
-  { code: "01", isoCode: "JK", name: "Jammu and Kashmir" },
+  { code: "01", isoCode: "JK", name: "Jammu & Kashmir" },
   { code: "02", isoCode: "HP", name: "Himachal Pradesh" },
   { code: "03", isoCode: "PB", name: "Punjab" },
   { code: "04", isoCode: "CH", name: "Chandigarh" },
@@ -65,18 +67,23 @@ export async function seedGstStates(prisma: PrismaClient): Promise<void> {
   console.log(`Seeding ${GST_STATES.length} GST states...`);
 
   for (const state of GST_STATES) {
+    const cgstSgstEnabled = !UT_WITHOUT_LEGISLATURE_CODES.has(state.code);
+
     await prisma.gstState.upsert({
       where: { code: state.code },
       update: {
         isoCode: state.isoCode,
         name: state.name,
+        ...(UT_WITHOUT_LEGISLATURE_CODES.has(state.code)
+          ? { cgstSgstEnabled: false }
+          : {}),
       },
       create: {
         code: state.code,
         isoCode: state.isoCode,
         name: state.name,
         igstEnabled: true,
-        cgstSgstEnabled: true,
+        cgstSgstEnabled,
         hasSEZ: false,
         createdById: admin.id,
       },
