@@ -5,6 +5,7 @@ const STATUS_OPTIONS: FinanceFilterState['status'][] = ['All', 'Open', 'Closed',
 
 type Props = {
   years: { id: string; name: string }[]
+  orgOptions?: string[]
   /** Draft filter values (controlled by the parent) */
   value: FinanceFilterState
   onChange: (next: FinanceFilterState) => void
@@ -15,7 +16,7 @@ type Props = {
 const selectClass =
   'h-10 w-full rounded-xl border border-slate-200 bg-[#F5F7FB] px-3 text-xs text-slate-600 outline-none focus:border-[#043793]/40 focus:ring-2 focus:ring-[#043793]/10'
 
-export default function FinanceFilters({ years, value, onChange, onApply }: Props) {
+export default function FinanceFilters({ years, orgOptions = [], value, onChange, onApply }: Props) {
   const set = <K extends keyof FinanceFilterState>(key: K, v: FinanceFilterState[K]) =>
     onChange({ ...value, [key]: v })
 
@@ -27,7 +28,7 @@ export default function FinanceFilters({ years, value, onChange, onApply }: Prop
           <span className="uppercase tracking-wide">Filters</span>
         </div>
 
-        {/* Financial Year */}
+        {/* Accounting Year */}
         <select
           aria-label="Accounting year"
           value={value.yearId}
@@ -42,11 +43,29 @@ export default function FinanceFilters({ years, value, onChange, onApply }: Prop
           ))}
         </select>
 
+        {/* Organization */}
+        <select
+          aria-label="Organization"
+          value={value.organization}
+          onChange={(e) => set('organization', e.target.value)}
+          className={`${selectClass} lg:w-48`}
+        >
+          <option value="">Organization</option>
+          {orgOptions.map((org) => (
+            <option key={org} value={org}>
+              {org}
+            </option>
+          ))}
+        </select>
+
         {/* Search month */}
         <input
           type="text"
           value={value.search}
           onChange={(e) => set('search', e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') onApply()
+          }}
           placeholder="Search month..."
           className={`${selectClass} min-w-0 flex-1 placeholder:text-slate-400`}
         />
@@ -69,7 +88,7 @@ export default function FinanceFilters({ years, value, onChange, onApply }: Prop
         <button
           type="button"
           onClick={onApply}
-          className="h-10 shrink-0 rounded-xl bg-[linear-gradient(#093055,#043793)] px-6 text-xs font-semibold text-white transition hover:opacity-95 cursor-pointer"
+          className="h-10 shrink-0 cursor-pointer rounded-xl bg-[linear-gradient(#093055,#043793)] px-6 text-xs font-semibold text-white transition hover:opacity-95"
         >
           Apply Filters
         </button>

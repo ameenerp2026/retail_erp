@@ -9,6 +9,8 @@ type ReusableTableProps<T> = {
   loading?: boolean;
   rowSelection?: TableRowSelection<T>;
   onRowClick?: (record: T) => void;
+  pageSize?: number;
+  showTotal?: (total: number, range: [number, number]) => React.ReactNode;
 };
 
 export default function ReusableTable<T extends object>({
@@ -18,6 +20,8 @@ export default function ReusableTable<T extends object>({
   loading = false,
   rowSelection,
   onRowClick,
+  pageSize = 15,
+  showTotal,
 }: ReusableTableProps<T>) {
   return (
     <div className="bg-white w-full border-t border-slate-200">
@@ -31,6 +35,8 @@ export default function ReusableTable<T extends object>({
           [&_.ant-table-thead_th]:border-b
           [&_.ant-table-thead_th]:border-slate-200
           [&_.ant-table-thead_th]:before:hidden!
+          [&_.ant-table-column-sort]:bg-transparent!
+          [&_.ant-table-thead_th.ant-table-column-sort]:bg-white!
           [&_.ant-table-cell]:text-xs
           [&_.ant-table-cell]:px-3!
           [&_.ant-table-cell]:py-2.5!
@@ -48,7 +54,9 @@ export default function ReusableTable<T extends object>({
           [&_.ant-pagination-item-active]:bg-[#155DFC]!
           [&_.ant-pagination-item-active]:border-[#155DFC]!
           [&_.ant-pagination-item-active_a]:text-white!
+          [&_.ant-pagination-item-active_a]:font-semibold!
           [&_.ant-pagination-item]:rounded-md
+          [&_.ant-pagination-item]:min-w-[28px]
           [&_.ant-pagination-prev_button]:rounded-md
           [&_.ant-pagination-next_button]:rounded-md
         "
@@ -61,8 +69,10 @@ export default function ReusableTable<T extends object>({
           rowSelection={rowSelection}
           style={{ width: "100%" }}
           pagination={{
-            pageSize: 15,
-            showTotal: (total, range) => `Showing ${range[0]}–${range[1]} of ${total} records`,
+            pageSize,
+            showTotal:
+              showTotal ??
+              ((total, range) => `Showing ${range[0]}–${range[1]} of ${total} records`),
             showSizeChanger: false,
           }}
           onRow={

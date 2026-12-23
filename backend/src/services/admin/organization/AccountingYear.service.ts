@@ -5,6 +5,11 @@ import { lockInTransaction } from '../../../utils/advisoryLock.js'
 import { accountingYearWhere, getDataAccess } from '../../../utils/admin/securities/dataAccess.js'
 import type { AccountingYearInput } from '../../../validations/admin/accountingYear.validation.js'
 
+const MONTH_ABBR = [
+  'JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN',
+  'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC',
+] as const
+
 const detailInclude = {
   createdBy: { select: { id: true, name: true, email: true } },
   financeMonths: {
@@ -21,6 +26,27 @@ const detailInclude = {
 // zone cannot shift a period into the previous or next month.
 const toUtcDate = (date: string) => new Date(`${date}T00:00:00.000Z`)
 
+/** Normalize a Date or ISO date string to UTC midnight (YYYY-MM-DDT00:00:00.000Z). */
+export function toUtcDateOnly(value: Date | string): Date {
+  const date = value instanceof Date ? new Date(value.getTime()) : new Date(value)
+  if (Number.isNaN(date.getTime())) {
+    throw new Error(`Invalid date value: ${String(value)}`)
+  }
+  // Recover intended local date when a legacy record was saved at IST midnight (18:30Z).
+  if (date.getUTCHours() === 18 && date.getUTCMinutes() === 30) {
+    date.setUTCMinutes(date.getUTCMinutes() + 330)
+  }
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()))
+}
+
+/** Format a UTC date as uppercase "MMM-YY" (e.g., "SEP-25", "APR-26"). */
+export function formatPeriodLabel(date: Date): string {
+  const utc = toUtcDateOnly(date)
+  const mon = MONTH_ABBR[utc.getUTCMonth()]
+  const yr = String(utc.getUTCFullYear()).slice(-2)
+  return `${mon}-${yr}`
+}
+
 const yearNameOf = (from: Date, to: Date) => {
   const start = from.getUTCFullYear()
   const end = to.getUTCFullYear()
@@ -36,7 +62,7 @@ export const buildPeriods = (from: Date, to: Date) => {
     const month = start.getUTCMonth()
     const monthEnd = new Date(Date.UTC(year, month + 1, 0))
     periods.push({
-      period: start.toLocaleString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }),
+      period: formatPeriodLabel(start),
       startDate: start,
       endDate: monthEnd < to ? monthEnd : to,
     })

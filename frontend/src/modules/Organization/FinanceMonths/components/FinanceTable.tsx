@@ -13,7 +13,19 @@ export default function PeriodTable({ periods = [], loading = false, onSelect }:
 
   return (
     <div className="w-full overflow-x-auto">
-      <ReusableTable columns={columns} data={periods} rowKey="id" loading={loading} />
+      <ReusableTable
+        columns={columns}
+        data={periods}
+        rowKey="id"
+        loading={loading}
+        showTotal={(total, range) =>
+          total === 0
+            ? 'Showing 0 periods'
+            : range[0] === 1 && range[1] === total
+              ? `Showing ${total} of ${total} ${total === 1 ? 'period' : 'periods'}`
+              : `Showing ${range[0]}–${range[1]} of ${total} periods`
+        }
+      />
     </div>
   )
 }
