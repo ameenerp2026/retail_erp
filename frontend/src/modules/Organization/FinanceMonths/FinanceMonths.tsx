@@ -21,7 +21,7 @@ import type { FinancePeriod, FinanceStat } from "@/types/finance";
 import {
   deriveFinancialYearUTC,
   formatDateUTC,
-  formatDateTimeUTC24,
+  formatDateTime24,
 } from "@/utils/dateFormat";
 import { exportToPDF, type ExportColumn } from "@/utils/exportData";
 import { getApiErrorMessage } from "@/utils/apiError";
@@ -41,18 +41,18 @@ const financeColumns: ExportColumn<FinancePeriod>[] = [
     header: "Last Modified",
     accessor: (p) =>
       p.updatedAt
-        ? formatDateTimeUTC24(p.updatedAt)
+        ? formatDateTime24(p.updatedAt)
         : p.lastModified
-          ? formatDateTimeUTC24(p.lastModified)
+          ? formatDateTime24(p.lastModified)
           : "—",
   },
 ];
 
 function getPeriodFy(period: FinancePeriod): string {
   return (
-    period.fy ||
     period.accountingYear?.yearName ||
     period.accountingYearName ||
+    period.fy ||
     deriveFinancialYearUTC(period.startDate)
   );
 }
@@ -83,10 +83,10 @@ export default function FinanceMonths() {
     for (const period of financeMonths) {
       if (period.accountingYear) {
         names.set(String(period.accountingYear.id), period.accountingYear.yearName);
-      } else if (period.accountingYearId && (period.fy || period.accountingYearName)) {
+      } else if (period.accountingYearId && (period.accountingYearName || period.fy)) {
         names.set(
           String(period.accountingYearId),
-          period.fy || period.accountingYearName || "",
+          period.accountingYearName || period.fy || "",
         );
       }
     }
@@ -196,10 +196,14 @@ export default function FinanceMonths() {
   };
 
   const handleSyncFy = () => {
-    const selectedYearName = years.find(
-      (y) => y.id === (appliedFilters.yearId || draftFilters.yearId),
-    )?.name;
-    syncMutation.mutate(selectedYearName, {
+    const selectedYearId = appliedFilters.yearId || draftFilters.yearId;
+    const parsedYearId = selectedYearId ? Number(selectedYearId) : undefined;
+    const payload =
+      parsedYearId && Number.isInteger(parsedYearId) && parsedYearId > 0
+        ? { accountingYearId: parsedYearId }
+        : undefined;
+
+    syncMutation.mutate(payload, {
       onSuccess: (res) => {
         toast.success(res.message || "Finance months synced successfully.");
       },

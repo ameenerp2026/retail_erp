@@ -90,7 +90,7 @@ export const syncFinanceMonthsController = async (req: Request, res: Response) =
 
 export const createFinanceAdjustmentController = async (req: Request, res: Response) => {
   try {
-    const { financeMonthId, financeStatus, reason, action } = req.body ?? {};
+    const { financeMonthId, financeStatus, reason } = req.body ?? {};
     const parsedId = Number(financeMonthId);
     if (!Number.isInteger(parsedId) || parsedId <= 0) {
       return res.status(400).json({ message: "Valid financeMonthId is required" });
@@ -100,7 +100,6 @@ export const createFinanceAdjustmentController = async (req: Request, res: Respo
       financeMonthId: parsedId,
       financeStatus: typeof financeStatus === "string" ? financeStatus : undefined,
       reason: typeof reason === "string" ? reason : undefined,
-      action: typeof action === "string" ? action : undefined,
     });
 
     return res.status(201).json({

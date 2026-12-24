@@ -119,6 +119,21 @@ export const formatDateTime = (
   );
 };
 
+/** "01 Apr 2026 18:32" — local 24-hour date-time with consistent 3-letter month. */
+export const formatDateTime24 = (
+  value: DateInput,
+  placeholder = DATE_PLACEHOLDER,
+): string => {
+  const date = toDate(value);
+  if (!date) return fallback(value, placeholder);
+  const day = String(date.getDate()).padStart(2, "0");
+  const mon = MONTH_ABBR[date.getMonth()];
+  const year = date.getFullYear();
+  const hours = String(date.getHours()).padStart(2, "0");
+  const mins = String(date.getMinutes()).padStart(2, "0");
+  return `${day} ${mon} ${year} ${hours}:${mins}`;
+};
+
 /** "01 Apr 2026 18:32" — UTC 24-hour date-time with consistent 3-letter month. */
 export const formatDateTimeUTC24 = (
   value: DateInput,

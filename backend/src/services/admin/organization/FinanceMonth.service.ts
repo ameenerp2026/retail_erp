@@ -289,19 +289,7 @@ export const syncFinanceMonthsForFy = async (
       if (matched.length > 0) {
         targetYears = matched
       } else {
-        const parsed = parseFyRange(input.fy)
-        if (!parsed) {
-          throw httpError(400, 'Invalid financial year format. Expected e.g. FY 2025-26.')
-        }
-        const createdYear = await tx.accountingYear.create({
-          data: {
-            yearName: parsed.yearName,
-            fromDate: parsed.fromDate,
-            toDate: parsed.toDate,
-            createdById: userId,
-          },
-        })
-        targetYears = [createdYear]
+        throw httpError(404, `Accounting year "${input.fy}" not found.`)
       }
     } else {
       targetYears = await tx.accountingYear.findMany({ where: yearScope })
@@ -411,7 +399,6 @@ export const createFinanceMonthAdjustment = async (
     financeMonthId: number
     financeStatus?: string
     reason?: string
-    action?: string
   },
 ) => {
   const access = await getDataAccess(userId)
@@ -439,17 +426,20 @@ export const createFinanceMonthAdjustment = async (
     nextStatus = normalized as FinanceStatus
   }
 
-  const trimmedReason = input.reason?.trim() || ''
-  const trimmedAction = input.action?.trim() || ''
-  const auditAction =
-    trimmedAction ||
-    (nextStatus && trimmedReason
-      ? `Adjustment (${nextStatus}): ${trimmedReason}`
-      : nextStatus
-        ? `Status adjusted to ${nextStatus}`
-        : trimmedReason
-          ? `Adjustment: ${trimmedReason}`
-          : 'Manual Adjustment Posted')
+  const safeReason = (input.reason ?? '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .trim()
+    .slice(0, 500)
+  const statusChanged = nextStatus !== undefined && nextStatus !== existing.financeStatus
+
+  if (!statusChanged && !safeReason) {
+    throw httpError(400, 'Provide a new finance status or an adjustment reason.')
+  }
+
+  // Always build audit action on the server so callers cannot falsify history
+  const auditAction = statusChanged
+    ? `Status changed from ${existing.financeStatus} to ${nextStatus}${safeReason ? ` — ${safeReason}` : ''}`
+    : `Adjustment note (${existing.financeStatus}): ${safeReason}`
 
   return prisma.$transaction(async (tx) => {
     const updatedMonth = await tx.financeMonth.update({

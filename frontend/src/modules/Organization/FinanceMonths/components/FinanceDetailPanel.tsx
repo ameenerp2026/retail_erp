@@ -1,7 +1,7 @@
 import DetailPanel, { type DetailRow } from '@/components/shared/DetailPanel'
 import type { FinancePeriod } from '@/types/finance'
 import StatusTag, { type StatusType } from '@/components/shared/StatusTags'
-import { formatDateUTC, formatDateTimeUTC24 } from '@/utils/dateFormat'
+import { formatDateUTC, formatDateTime24 } from '@/utils/dateFormat'
 import { toFinanceActivity } from '../financeActivity'
 
 type Props = {
@@ -57,9 +57,9 @@ export default function PeriodDetailPanel({ period, onClose }: Props) {
       label: 'Last Updated',
       type: 'text',
       value: period.updatedAt
-        ? formatDateTimeUTC24(period.updatedAt)
+        ? formatDateTime24(period.updatedAt)
         : period.lastModified
-          ? formatDateTimeUTC24(period.lastModified)
+          ? formatDateTime24(period.lastModified)
           : '—',
       textColor: 'text-[#1A2332]',
     },

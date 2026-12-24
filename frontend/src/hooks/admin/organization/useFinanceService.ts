@@ -6,6 +6,7 @@ import {
   createFinanceAdjustment,
   type FinanceQueryFilters,
   type FinanceAdjustmentPayload,
+  type SyncFinancePayload,
 } from '@/services/admin/organization/finance.service'
 
 export const useGetFinanceMonths = (filters?: FinanceQueryFilters) => {
@@ -27,7 +28,7 @@ export const useGetFinanceActivity = (filters?: FinanceQueryFilters) => {
 export const useSyncFinanceMonths = () => {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (fy?: string) => syncFinanceMonths(fy),
+    mutationFn: (payload?: SyncFinancePayload) => syncFinanceMonths(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['finance-months'] })
       queryClient.invalidateQueries({ queryKey: ['finance-activity'] })

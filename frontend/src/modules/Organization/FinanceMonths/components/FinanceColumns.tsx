@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react'
 import type { FinancePeriod } from '@/types/finance'
 import {
   formatDateUTC,
-  formatDateTimeUTC24,
+  formatDateTime24,
   parsePeriodTimestamp,
 } from '@/utils/dateFormat'
 import StatusTag, { type StatusType } from '@/components/shared/StatusTags'
@@ -85,7 +85,7 @@ export function getFinanceSetupColumns({ onSelect }: ColumnOptions = {}): Column
       sorter: (a, b) => (a.updatedAt ?? a.lastModified ?? '').localeCompare(b.updatedAt ?? b.lastModified ?? ''),
       render: (text: string, record) => (
         <span className="text-sm text-[#1A2332]">
-          {formatDateTimeUTC24(text || record.lastModified || '')}
+          {formatDateTime24(text || record.lastModified || '')}
         </span>
       ),
     },

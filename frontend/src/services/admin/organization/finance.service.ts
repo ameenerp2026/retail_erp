@@ -3,7 +3,7 @@ import { CheckCircle2, FileText, Clock } from 'lucide-react'
 import apiClient from '@/services/apiClient'
 import type { FinanceAuditLog, FinancePeriod } from '@/types/finance'
 import type { ActivityItem } from '@/components/shared/DetailPanel'
-import { formatDateTimeUTC24 } from '@/utils/dateFormat'
+import { formatDateTime24 } from '@/utils/dateFormat'
 
 export type FinanceQueryFilters = {
   fy?: string
@@ -13,11 +13,15 @@ export type FinanceQueryFilters = {
   financeMonthId?: number
 }
 
+export type SyncFinancePayload = {
+  accountingYearId?: number
+  fy?: string
+}
+
 export type FinanceAdjustmentPayload = {
   financeMonthId: number
   financeStatus?: 'Open' | 'Closed' | 'Provisional'
   reason?: string
-  action?: string
 }
 
 export type SyncFinanceResult = {
@@ -57,7 +61,7 @@ function mapAuditToActivityItem(log: FinanceAuditLog): FinanceActivityItem {
     period: log.period,
     fy: log.fy,
     title: log.period ? `${log.action} (${log.period})` : log.action,
-    date: formatDateTimeUTC24(log.createdAt),
+    date: formatDateTime24(log.createdAt),
     user: userName,
     bgColor: isOpened ? 'bg-emerald-50' : isClosed ? 'bg-orange-50' : 'bg-blue-50',
     iconColor: isOpened ? 'text-emerald-600' : isClosed ? 'text-orange-600' : 'text-blue-600',
@@ -89,11 +93,15 @@ export const getActivity = async (
 }
 
 export const syncFinanceMonths = async (
-  fy?: string,
+  payload?: SyncFinancePayload,
 ): Promise<{ message: string; data: SyncFinanceResult }> => {
-  const response = await apiClient.post('/api/financeMonth/sync-fy', {
-    fy: fy && fy !== 'All FY' ? fy : undefined,
-  })
+  const body =
+    payload?.accountingYearId !== undefined
+      ? { accountingYearId: payload.accountingYearId }
+      : payload?.fy && payload.fy !== 'All FY'
+        ? { fy: payload.fy }
+        : {}
+  const response = await apiClient.post('/api/financeMonth/sync-fy', body)
   return response.data
 }
 
