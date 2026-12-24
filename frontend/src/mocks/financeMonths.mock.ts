@@ -3,8 +3,14 @@ import { CheckCircle2, FileText, TrendingUp, AlertTriangle, Clock } from 'lucide
 import type { FinanceStat, FinancePeriod } from '@/types/finance'
 import type { ActivityItem } from '@/components/shared/DetailPanel'
 
+export type FinanceActivityMockItem = ActivityItem & {
+  period?: string
+  fy?: string
+  organization?: string
+}
+
 export const MOCK_STATS: FinanceStat[] = [
-  { id: '1', type: 'open', label: 'Open Periods', value: '5', count: 5 },
+  { id: '1', type: 'open', label: 'Open Periods', value: '3', count: 3 },
   { id: '2', type: 'closed', label: 'Closed Periods', value: '3', count: 3 },
   { id: '3', type: 'provisional', label: 'Provisional', value: '2', count: 2 },
 ]
@@ -14,6 +20,9 @@ export const MOCK_PERIODS: FinancePeriod[] = [
     id: 1,
     periodId: 'P01',
     period: 'APR-26',
+    fy: 'FY 2026-27',
+    accountingYearName: 'FY 2026-27',
+    organization: 'RetailShop India',
     startDate: '2026-04-01T00:00:00.000Z',
     endDate: '2026-04-30T00:00:00.000Z',
     financeStatus: 'Open',
@@ -28,6 +37,9 @@ export const MOCK_PERIODS: FinancePeriod[] = [
     id: 2,
     periodId: 'P02',
     period: 'MAR-26',
+    fy: 'FY 2025-26',
+    accountingYearName: 'FY 2025-26',
+    organization: 'RetailShop India',
     startDate: '2026-03-01T00:00:00.000Z',
     endDate: '2026-03-31T00:00:00.000Z',
     financeStatus: 'Closed',
@@ -42,6 +54,9 @@ export const MOCK_PERIODS: FinancePeriod[] = [
     id: 3,
     periodId: 'P03',
     period: 'FEB-26',
+    fy: 'FY 2025-26',
+    accountingYearName: 'FY 2025-26',
+    organization: 'RetailShop India',
     startDate: '2026-02-01T00:00:00.000Z',
     endDate: '2026-02-28T00:00:00.000Z',
     financeStatus: 'Closed',
@@ -56,6 +71,9 @@ export const MOCK_PERIODS: FinancePeriod[] = [
     id: 4,
     periodId: 'P04',
     period: 'JAN-26',
+    fy: 'FY 2025-26',
+    accountingYearName: 'FY 2025-26',
+    organization: 'RetailShop UAE',
     startDate: '2026-01-01T00:00:00.000Z',
     endDate: '2026-01-31T00:00:00.000Z',
     financeStatus: 'Provisional',
@@ -70,6 +88,9 @@ export const MOCK_PERIODS: FinancePeriod[] = [
     id: 5,
     periodId: 'P05',
     period: 'DEC-25',
+    fy: 'FY 2025-26',
+    accountingYearName: 'FY 2025-26',
+    organization: 'RetailShop India',
     startDate: '2025-12-01T00:00:00.000Z',
     endDate: '2025-12-31T00:00:00.000Z',
     financeStatus: 'Closed',
@@ -84,6 +105,9 @@ export const MOCK_PERIODS: FinancePeriod[] = [
     id: 6,
     periodId: 'P06',
     period: 'NOV-25',
+    fy: 'FY 2025-26',
+    accountingYearName: 'FY 2025-26',
+    organization: 'RetailShop KSA',
     startDate: '2025-11-01T00:00:00.000Z',
     endDate: '2025-11-30T00:00:00.000Z',
     financeStatus: 'Open',
@@ -98,6 +122,9 @@ export const MOCK_PERIODS: FinancePeriod[] = [
     id: 7,
     periodId: 'P07',
     period: 'OCT-25',
+    fy: 'FY 2025-26',
+    accountingYearName: 'FY 2025-26',
+    organization: 'RetailShop UAE',
     startDate: '2025-10-01T00:00:00.000Z',
     endDate: '2025-10-31T00:00:00.000Z',
     financeStatus: 'Provisional',
@@ -112,6 +139,9 @@ export const MOCK_PERIODS: FinancePeriod[] = [
     id: 8,
     periodId: 'P08',
     period: 'SEP-25',
+    fy: 'FY 2025-26',
+    accountingYearName: 'FY 2025-26',
+    organization: 'RetailShop India',
     startDate: '2025-09-01T00:00:00.000Z',
     endDate: '2025-09-30T00:00:00.000Z',
     financeStatus: 'Open',
@@ -124,9 +154,12 @@ export const MOCK_PERIODS: FinancePeriod[] = [
   },
 ]
 
-export const MOCK_FINANCE_ACTIVITY: ActivityItem[] = [
+export const MOCK_FINANCE_ACTIVITY: FinanceActivityMockItem[] = [
   {
     id: 1,
+    period: 'APR-26',
+    fy: 'FY 2026-27',
+    organization: 'RetailShop India',
     title: 'Finance Month Opened',
     date: '01 Apr 2026 08:05',
     user: 'Finance Team',
@@ -136,6 +169,9 @@ export const MOCK_FINANCE_ACTIVITY: ActivityItem[] = [
   },
   {
     id: 2,
+    period: 'MAR-26',
+    fy: 'FY 2025-26',
+    organization: 'RetailShop India',
     title: 'Journal Entries Posted',
     date: '05 Apr 2026 14:30',
     user: 'Accountant',
@@ -145,6 +181,9 @@ export const MOCK_FINANCE_ACTIVITY: ActivityItem[] = [
   },
   {
     id: 3,
+    period: 'FEB-26',
+    fy: 'FY 2025-26',
+    organization: 'RetailShop India',
     title: 'P&L Reconciliation Done',
     date: '10 May 2026 11:00',
     user: 'Finance Admin',
@@ -154,6 +193,9 @@ export const MOCK_FINANCE_ACTIVITY: ActivityItem[] = [
   },
   {
     id: 4,
+    period: 'OCT-25',
+    fy: 'FY 2025-26',
+    organization: 'RetailShop UAE',
     title: '6 Unposted Documents',
     date: '12 Jun 2026 08:00',
     user: 'System',
@@ -163,6 +205,9 @@ export const MOCK_FINANCE_ACTIVITY: ActivityItem[] = [
   },
   {
     id: 5,
+    period: 'NOV-25',
+    fy: 'FY 2025-26',
+    organization: 'RetailShop KSA',
     title: 'Month Closure Pending',
     date: '12 Jun 2026 09:00',
     user: 'System',

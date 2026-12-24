@@ -1,7 +1,7 @@
 import DetailPanel, { type DetailRow } from '@/components/shared/DetailPanel'
 import type { FinancePeriod } from '@/types/finance'
 import StatusTag, { type StatusType } from '@/components/shared/StatusTags'
-import { formatDate, formatDateTime } from '@/utils/dateFormat'
+import { formatDateUTC, formatDateTime24 } from '@/utils/dateFormat'
 import { toFinanceActivity } from '../financeActivity'
 
 type Props = {
@@ -21,22 +21,46 @@ export default function PeriodDetailPanel({ period, onClose }: Props) {
       value: period.financeStatus,
       badgeComponent: <StatusTag status={formattedStatus} />,
     },
+    ...(period.fy || period.accountingYear?.yearName
+      ? [
+          {
+            label: 'Financial Year',
+            type: 'text' as const,
+            value: period.fy || period.accountingYear?.yearName || '',
+            textColor: 'text-[#1A2332]',
+          },
+        ]
+      : []),
+    ...(period.organization
+      ? [
+          {
+            label: 'Organization',
+            type: 'text' as const,
+            value: period.organization,
+            textColor: 'text-[#1A2332]',
+          },
+        ]
+      : []),
     {
       label: 'Start Date',
       type: 'text',
-      value: period.startDate ? formatDate(period.startDate) : '—',
+      value: period.startDate ? formatDateUTC(period.startDate) : '—',
       textColor: 'text-[#1A2332]',
     },
     {
       label: 'End Date',
       type: 'text',
-      value: period.endDate ? formatDate(period.endDate) : '—',
+      value: period.endDate ? formatDateUTC(period.endDate) : '—',
       textColor: 'text-[#1A2332]',
     },
     {
       label: 'Last Updated',
       type: 'text',
-      value: period.updatedAt ? formatDateTime(period.updatedAt) : period.lastModified || '—',
+      value: period.updatedAt
+        ? formatDateTime24(period.updatedAt)
+        : period.lastModified
+          ? formatDateTime24(period.lastModified)
+          : '—',
       textColor: 'text-[#1A2332]',
     },
   ]

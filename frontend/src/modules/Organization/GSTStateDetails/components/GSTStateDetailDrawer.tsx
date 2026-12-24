@@ -11,6 +11,8 @@ type GSTStateDetailDrawerProps = {
   state: GSTStateRecord | null
 }
 
+const UT_WITHOUT_LEGISLATURE_CODES = new Set(['04', '26', '31', '35', '38'])
+
 export default function GSTStateDetailDrawer({
   isOpen,
   onClose,
@@ -24,6 +26,8 @@ export default function GSTStateDetailDrawer({
 
   if (!state) return null
 
+  const isUtWithoutLegislature = UT_WITHOUT_LEGISLATURE_CODES.has(state.code)
+
   return (
     <Drawer isOpen={isOpen} onClose={onClose} size="sm" title="">
       <div className="-mt-2 mb-6">
@@ -34,7 +38,7 @@ export default function GSTStateDetailDrawer({
           <h2 className="text-lg font-bold text-slate-800">{state.stateName}</h2>
         </div>
         <p className="text-xs text-slate-400 mt-1">
-          {state.linkedGstins} registered GSTINs
+          {state.linkedGstins} registered {state.linkedGstins === 1 ? 'GSTIN' : 'GSTINs'}
         </p>
       </div>
 
@@ -42,7 +46,7 @@ export default function GSTStateDetailDrawer({
         <DetailInfoCard label="IGST" value={state.igst ? "Enabled" : "Disabled"} valueColor={state.igst ? "text-green-600" : "text-slate-400"} />
         <DetailInfoCard label="CGST + SGST" value={state.cgstSgst ? "Enabled" : "Disabled"} valueColor={state.cgstSgst ? "text-[#22C55E]" : "text-[#9CA3AF]"} />
         <DetailInfoCard label="SEZ Zone" value={state.sez ? "Enabled" : "Disabled"} valueColor={state.sez ? "text-[#F59E0B]" : "text-[#9CA3AF]"} />
-        <DetailInfoCard label="IGST Only (UT)" value="Disabled" valueColor="text-slate-400" />
+        <DetailInfoCard label="CGST + UTGST (UT)" value={isUtWithoutLegislature ? "Enabled" : "Not Applicable"} valueColor={isUtWithoutLegislature ? "text-green-600" : "text-slate-400"} />
       </div>
 
       <div>

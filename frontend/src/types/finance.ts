@@ -15,6 +15,16 @@ export type FinanceStat = {
 
 export type FinancePeriodStatus = Extract<StatusType, 'Open' | 'Closed' | 'Future' | 'Provisional'>
 
+export type FinanceAuditLog = {
+  id: number
+  financeMonthId?: number
+  period?: string
+  fy?: string
+  action: string
+  performedBy: string | { name: string }
+  createdAt: string
+}
+
 export type FinancePeriod = {
   id: number
   period: string
@@ -23,12 +33,12 @@ export type FinancePeriod = {
   financeStatus: string
   accountingYearId?: string | number
   accountingYear?: { id: number; yearName: string }
-  auditLogs?: {
-    id: number
-    action: string
-    createdAt: string
-    performedBy: { name: string }
-  }[]
+  accountingYearName?: string
+  fy?: string
+  organization?: string | null
+  organizationId?: number | null
+  organizationGroupName?: string | null
+  organizationUnitName?: string | null
   updatedAt?: string
   lastModified?: string
   transactions?: number
@@ -36,4 +46,5 @@ export type FinancePeriod = {
   invStatus?: string
   cogsStatus?: string
   periodId?: string
+  auditLogs?: FinanceAuditLog[]
 }
