@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import type { AuthRequest } from "../../../middleware/auth.middleware.js";
+import { sendError } from "../../../utils/apiError.js";
 import {
   getGstStateTable,
   getGstStateStats,
@@ -130,11 +131,7 @@ export async function updateGstStateHandler(req: Request, res: Response) {
     });
 
     res.status(200).json({ data: updated });
-  } catch (err: any) {
-    if (err?.statusCode === 404 || err?.statusCode === 400) {
-      return res.status(err.statusCode).json({ error: err.message });
-    }
-    console.error("[gstState.controller] updateGstStateHandler failed:", err);
-    res.status(500).json({ error: "Failed to update GST state." });
+  } catch (err) {
+    return sendError(res, err);
   }
 }

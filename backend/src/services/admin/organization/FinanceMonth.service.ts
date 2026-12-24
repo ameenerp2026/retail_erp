@@ -1,5 +1,6 @@
 import { FinanceStatus, type Prisma } from '@prisma/client'
 import prisma from '../../../config/prisma.js'
+import { httpError } from '../../../utils/httpError.js'
 import { accountingYearWhere, getDataAccess } from '../../../utils/admin/securities/dataAccess.js'
 import { formatPeriodLabel, toUtcDateOnly } from './AccountingYear.service.js'
 
@@ -272,16 +273,14 @@ export const syncFinanceMonthsForFy = async (
   const yearScope = accountingYearWhere(access)
 
   return prisma.$transaction(async (tx) => {
-    let targetYears: { id: number; yearName: string; fromDate: Date; toDate: Date }[] = []
+    let targetYears: { id: number; yearName: string; fromDate: Date; toDate: Date }[]
 
     if (input.accountingYearId) {
       const year = await tx.accountingYear.findFirst({
         where: { id: input.accountingYearId, ...yearScope },
       })
       if (!year) {
-        const err = new Error('Accounting year not found.') as Error & { statusCode?: number }
-        err.statusCode = 404
-        throw err
+        throw httpError(404, 'Accounting year not found.')
       }
       targetYears = [year]
     } else if (input.fy && input.fy.toLowerCase() !== 'all' && input.fy.toLowerCase() !== 'all fy') {
@@ -292,11 +291,7 @@ export const syncFinanceMonthsForFy = async (
       } else {
         const parsed = parseFyRange(input.fy)
         if (!parsed) {
-          const err = new Error('Invalid financial year format. Expected e.g. FY 2025-26.') as Error & {
-            statusCode?: number
-          }
-          err.statusCode = 400
-          throw err
+          throw httpError(400, 'Invalid financial year format. Expected e.g. FY 2025-26.')
         }
         const createdYear = await tx.accountingYear.create({
           data: {
@@ -427,9 +422,7 @@ export const createFinanceMonthAdjustment = async (
     },
   })
   if (!existing) {
-    const err = new Error('Finance month not found.') as Error & { statusCode?: number }
-    err.statusCode = 404
-    throw err
+    throw httpError(404, 'Finance month not found.')
   }
 
   let nextStatus: FinanceStatus | undefined
@@ -438,11 +431,10 @@ export const createFinanceMonthAdjustment = async (
       input.financeStatus.charAt(0).toUpperCase() +
       input.financeStatus.slice(1).toLowerCase()
     if (!VALID_FINANCE_STATUSES.has(normalized)) {
-      const err = new Error(
+      throw httpError(
+        400,
         'Invalid finance status. Must be Open, Closed, or Provisional.',
-      ) as Error & { statusCode?: number }
-      err.statusCode = 400
-      throw err
+      )
     }
     nextStatus = normalized as FinanceStatus
   }

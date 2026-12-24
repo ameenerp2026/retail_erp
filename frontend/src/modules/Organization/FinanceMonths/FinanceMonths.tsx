@@ -284,30 +284,34 @@ export default function FinanceMonths() {
             <Download size={13} />
             <span className="hidden sm:inline">Export Periods</span>
           </button>
-          <button
-            type="button"
-            onClick={handleSyncFy}
-            disabled={syncMutation.isPending}
-            className="flex h-9 cursor-pointer items-center gap-2 rounded-[14px] border border-slate-200 bg-[#F5F7FB] px-3 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60 sm:px-4"
-          >
-            <RefreshCw
-              size={13}
-              className={syncMutation.isPending ? "animate-spin" : ""}
-            />
-            <span className="hidden sm:inline">
-              {syncMutation.isPending ? "Syncing..." : "Sync FY"}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={openAdjustmentModal}
-            className="flex h-9 cursor-pointer items-center gap-2 rounded-[14px] bg-[linear-gradient(#093055,#043793)] px-3 text-xs font-semibold text-white transition hover:opacity-95 sm:px-4"
-          >
-            <Plus size={13} />
-            <span className="hidden xs:inline sm:inline">
-              Create Adjustment
-            </span>
-          </button>
+          {hasPermission("ACCOUNT_GROUP_EDIT") && (
+            <>
+              <button
+                type="button"
+                onClick={handleSyncFy}
+                disabled={syncMutation.isPending}
+                className="flex h-9 cursor-pointer items-center gap-2 rounded-[14px] border border-slate-200 bg-[#F5F7FB] px-3 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60 sm:px-4"
+              >
+                <RefreshCw
+                  size={13}
+                  className={syncMutation.isPending ? "animate-spin" : ""}
+                />
+                <span className="hidden sm:inline">
+                  {syncMutation.isPending ? "Syncing..." : "Sync FY"}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={openAdjustmentModal}
+                className="flex h-9 cursor-pointer items-center gap-2 rounded-[14px] bg-[linear-gradient(#093055,#043793)] px-3 text-xs font-semibold text-white transition hover:opacity-95 sm:px-4"
+              >
+                <Plus size={13} />
+                <span className="hidden xs:inline sm:inline">
+                  Create Adjustment
+                </span>
+              </button>
+            </>
+          )}
         </div>
       </div>
 

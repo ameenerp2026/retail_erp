@@ -1,4 +1,5 @@
 import prisma from "../../../config/prisma.js";
+import { httpError } from "../../../utils/httpError.js";
 import { getDataAccess, unitWhere } from "../../../utils/admin/securities/dataAccess.js";
 
 // GST states are shared, but stores and GSTINs shown with them are not
@@ -24,7 +25,7 @@ export const CANONICAL_GST_STATES: {
   { code: "02", isoCode: "HP", name: "Himachal Pradesh" },
   { code: "03", isoCode: "PB", name: "Punjab" },
   { code: "04", isoCode: "CH", name: "Chandigarh" },
-  { code: "05", isoCode: "UK", name: "Uttarakhand" },
+  { code: "05", isoCode: "UT", name: "Uttarakhand" },
   { code: "06", isoCode: "HR", name: "Haryana" },
   { code: "07", isoCode: "DL", name: "Delhi" },
   { code: "08", isoCode: "RJ", name: "Rajasthan" },
@@ -40,11 +41,11 @@ export const CANONICAL_GST_STATES: {
   { code: "18", isoCode: "AS", name: "Assam" },
   { code: "19", isoCode: "WB", name: "West Bengal" },
   { code: "20", isoCode: "JH", name: "Jharkhand" },
-  { code: "21", isoCode: "OD", name: "Odisha" },
-  { code: "22", isoCode: "CG", name: "Chhattisgarh" },
+  { code: "21", isoCode: "OR", name: "Odisha" },
+  { code: "22", isoCode: "CT", name: "Chhattisgarh" },
   { code: "23", isoCode: "MP", name: "Madhya Pradesh" },
   { code: "24", isoCode: "GJ", name: "Gujarat" },
-  { code: "26", isoCode: "DN", name: "Dadra and Nagar Haveli and Daman and Diu" },
+  { code: "26", isoCode: "DH", name: "Dadra and Nagar Haveli and Daman and Diu" },
   { code: "27", isoCode: "MH", name: "Maharashtra" },
   { code: "29", isoCode: "KA", name: "Karnataka" },
   { code: "30", isoCode: "GA", name: "Goa" },
@@ -53,7 +54,7 @@ export const CANONICAL_GST_STATES: {
   { code: "33", isoCode: "TN", name: "Tamil Nadu" },
   { code: "34", isoCode: "PY", name: "Puducherry" },
   { code: "35", isoCode: "AN", name: "Andaman and Nicobar Islands" },
-  { code: "36", isoCode: "TS", name: "Telangana" },
+  { code: "36", isoCode: "TG", name: "Telangana" },
   { code: "37", isoCode: "AP", name: "Andhra Pradesh" },
   { code: "38", isoCode: "LA", name: "Ladakh" },
   { code: "97", isoCode: "OT", name: "Other Territory" },
@@ -259,20 +260,17 @@ export interface UpdateGstStateInput {
 export async function updateGstState(id: number, input: UpdateGstStateInput) {
   const existing = await prisma.gstState.findUnique({ where: { id } });
   if (!existing) {
-    const err = new Error("GST state not found.") as Error & { statusCode?: number };
-    err.statusCode = 404;
-    throw err;
+    throw httpError(404, "GST state not found.");
   }
 
   if (
     input.cgstSgstEnabled === true &&
     UT_WITHOUT_LEGISLATURE_CODES.has(existing.code)
   ) {
-    const err = new Error(
+    throw httpError(
+      400,
       "Union Territories without a legislature levy CGST + UTGST, not CGST + SGST.",
-    ) as Error & { statusCode?: number };
-    err.statusCode = 400;
-    throw err;
+    );
   }
 
   const data: {
@@ -302,19 +300,8 @@ export async function updateGstState(id: number, input: UpdateGstStateInput) {
 
 // ── Sync canonical GST states into DB ─────────────────────────
 export async function syncGstStates(userId: number) {
-  const unit = await accessibleUnit(userId);
-  const sezGstins = await prisma.gSTIN.groupBy({
-    by: ["state"],
-    where: { registrationType: "SEZ", organizationUnit: unit },
-  });
-  const sezStateNames = new Set(
-    sezGstins.map((g) => g.state.trim().toLowerCase()),
-  );
-
   let synced = 0;
   for (const state of CANONICAL_GST_STATES) {
-    const nameAliases = getStateNameAliases(state.name).map((n) => n.toLowerCase());
-    const hasSEZ = nameAliases.some((alias) => sezStateNames.has(alias));
     const isUtWithoutLegislature = UT_WITHOUT_LEGISLATURE_CODES.has(state.code);
 
     await prisma.gstState.upsert({
@@ -322,7 +309,6 @@ export async function syncGstStates(userId: number) {
       update: {
         isoCode: state.isoCode,
         name: state.name,
-        hasSEZ,
         ...(isUtWithoutLegislature ? { cgstSgstEnabled: false } : {}),
         updatedById: userId,
       },
@@ -332,7 +318,7 @@ export async function syncGstStates(userId: number) {
         name: state.name,
         igstEnabled: true,
         cgstSgstEnabled: !isUtWithoutLegislature,
-        hasSEZ,
+        hasSEZ: false,
         createdById: userId,
         updatedById: userId,
       },

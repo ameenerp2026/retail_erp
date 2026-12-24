@@ -83,10 +83,7 @@ export const syncFinanceMonthsController = async (req: Request, res: Response) =
       message: `Synced ${result.syncedYears.join(", ") || "accounting years"} (${result.created} created, ${result.updated} updated).`,
       data: result,
     });
-  } catch (error: any) {
-    if (error?.statusCode === 400 || error?.statusCode === 404) {
-      return res.status(error.statusCode).json({ message: error.message });
-    }
+  } catch (error) {
     return sendError(res, error);
   }
 };
@@ -110,10 +107,7 @@ export const createFinanceAdjustmentController = async (req: Request, res: Respo
       message: "Finance adjustment recorded successfully",
       data: result,
     });
-  } catch (error: any) {
-    if (error?.statusCode === 400 || error?.statusCode === 404) {
-      return res.status(error.statusCode).json({ message: error.message });
-    }
+  } catch (error) {
     return sendError(res, error);
   }
 };
