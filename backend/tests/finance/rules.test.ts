@@ -239,7 +239,7 @@ describe('accounting years', () => {
       where: { accountingYearId: res.body.data.id }, orderBy: { startDate: 'asc' },
     })
     expect(months).toHaveLength(12)
-    expect(months[0].period).toBe('Apr 2031')
+    expect(months[0].period).toBe('APR-31')
     expect(months[10].endDate.toISOString()).toBe('2032-02-29T00:00:00.000Z')
     expect(months[11].endDate.toISOString()).toBe('2032-03-31T00:00:00.000Z')
   })

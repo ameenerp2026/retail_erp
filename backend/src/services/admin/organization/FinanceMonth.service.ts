@@ -106,7 +106,8 @@ function formatDateIso(date: Date): string {
 function formatFinanceMonthRow(row: Prisma.FinanceMonthGetPayload<{ include: typeof monthInclude }>) {
   const startDate = toUtcDateOnly(row.startDate)
   const endDate = toUtcDateOnly(row.endDate)
-  const fy = deriveFyFromDate(startDate)
+  const derivedFy = deriveFyFromDate(startDate)
+  const fy = row.accountingYear?.yearName ?? derivedFy
   const creator = row.accountingYear?.createdBy
   const organizationUnitName = creator?.organizationUnit?.organizationUnit ?? null
   const organizationGroupName = creator?.organizationGroup?.companyName ?? null
@@ -123,7 +124,11 @@ function formatFinanceMonthRow(row: Prisma.FinanceMonthGetPayload<{ include: typ
     endDate: endDate.toISOString(),
     financeStatus: row.financeStatus,
     accountingYearId: row.accountingYearId,
-    accountingYearName: row.accountingYear?.yearName ?? fy,
+    accountingYear: {
+      id: row.accountingYear.id,
+      yearName: row.accountingYear.yearName,
+    },
+    accountingYearName: row.accountingYear?.yearName ?? derivedFy,
     fy,
     organization,
     organizationId: creator?.organizationUnitId ?? creator?.organizationGroupId ?? null,
@@ -135,7 +140,7 @@ function formatFinanceMonthRow(row: Prisma.FinanceMonthGetPayload<{ include: typ
       id: log.id,
       financeMonthId: log.financeMonthId,
       action: log.action,
-      performedBy: log.performedBy?.name ?? 'System',
+      performedBy: { name: log.performedBy?.name ?? 'System' },
       createdAt: log.createdAt,
     })),
   }
