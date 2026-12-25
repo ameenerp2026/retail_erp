@@ -23,5 +23,9 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
     res.status(400).json({ success: false, message: "Request body is not valid JSON" });
     return;
   }
+  if (error?.type === "entity.too.large") {
+    res.status(413).json({ success: false, message: "The uploaded data is too large" });
+    return;
+  }
   sendError(res, error);
 };

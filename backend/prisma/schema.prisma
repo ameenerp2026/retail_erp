@@ -184,6 +184,28 @@ model OrganizationGroup {
   userRoles         UserRole[]
   ProductHierarchy ProductHierarchy[]
 
+  // POS profile. addressLine1 is empty until the address is saved in the POS.
+  tradeName               String?
+  addressLine1            String?
+  addressLine2            String?
+  city                    String?
+  financialYearStartMonth Int               @default(4)
+  /// Set by Streamys, read-only for the customer
+  planName                String?
+  storeLimit              Int?
+  logo                    OrganizationLogo?
+
+  @@schema("organization")
+}
+
+/// Kept apart from OrganizationGroup so that lists never load the image
+model OrganizationLogo {
+  organizationGroupId Int               @id
+  organizationGroup   OrganizationGroup @relation(fields: [organizationGroupId], references: [id], onDelete: Cascade)
+  contentType         String
+  data                Bytes
+  updatedAt           DateTime          @updatedAt
+
   @@schema("organization")
 }
 
@@ -822,6 +844,14 @@ model AuditLog {
   ipAddress   String?
   createdAt   DateTime      @default(now())
 
+  /// The record that changed, for the Activity card of that record
+  organizationGroupId Int?
+  entityType          String?
+  entityId            Int?
+  /// [{ field, before, after }]
+  changes             Json?
+
+  @@index([organizationGroupId, entityType, entityId, createdAt])
   @@index([createdAt])
   @@index([module, createdAt])
   @@index([userId, createdAt])
