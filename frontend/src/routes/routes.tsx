@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from "react-router-dom"
 import PreviewScreen from "@/components/shared/PreviewScreen"
 import RequireAuth from "./RequireAuth"
 import DashBoardLayout from "../layouts/DashBoardLayout"
+import PosRoutes from "./PosRoutes"
 import LoginForm from "../modules/auth/pages/LoginForm"
 import Organization from '../modules/Organization/pages/Organization'
 import Finance from '../modules/Finance/Finance'
@@ -99,6 +100,8 @@ export default function AppRoutes() {
         <Route path="configuration" element={<ModulePlaceholder title="Configuration" description="Inventory settings, policies, and system parameters." />} />
       </Route>
     </Route>
+
+    <Route path="/pos/*" element={<PosRoutes />} />
     </Route>
 
     {/* Default Route */}

@@ -29,6 +29,7 @@ import usersRoutes from "./routes/admin/securities/users.routes.js";
 import uomRoutes from "./routes/Inventory/productSetup/uom.routes.js"
 import taxConfig from "./routes/Inventory/productSetup/taxConfig.routes.js"
 import productHierarchyRoutes from "./routes/Inventory/productSetup/productHierarchies.routes.js"
+import posRoutes from "./routes/pos/index.js"
 import productAttributeRoutes from "./routes/Inventory/productSetup/productAttribute.routes.js"
 
 const app = express();
@@ -85,6 +86,8 @@ app.use('/api/productSetup/tax-config', taxConfig)
 
 app.use("/api/productSetup/product-hierarchy", productHierarchyRoutes)
 app.use("/api/productSetup/product-attribute", productAttributeRoutes)
+
+app.use("/api/pos", posRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

@@ -22,4 +22,15 @@ export const getOrganizationGroupById = async (id: number) => {
 };
 
 export const updateOrganizationGroup = async (id: number, data: OrganizationGroupInput) =>
-  prisma.organizationGroup.update({ where: { id }, data });
+  prisma.$transaction(async (tx) => {
+    const saved = await tx.organizationGroup.findUniqueOrThrow({
+      where: { id },
+      select: { address: true },
+    });
+    // The POS keeps the address in separate lines, which a new address replaces
+    const splitAddress =
+      saved.address === data.address
+        ? {}
+        : { addressLine1: null, addressLine2: null, city: null };
+    return tx.organizationGroup.update({ where: { id }, data: { ...data, ...splitAddress } });
+  });
